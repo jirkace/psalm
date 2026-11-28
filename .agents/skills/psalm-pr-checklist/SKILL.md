@@ -81,8 +81,8 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 ## 3. Tests
 
 - **Put a new provider case next to its sibling cases, never at the top of the provider.**
-  Parallel PRs adding there conflict with each other, the most frequent reason for "please rebase
-  once more" (#14532, #14609, #14628).
+  Parallel PRs adding there conflict with each other: 34 review comments on 30 PRs name that spot
+  as the conflict (#14532, #14609, #14628).
 - Every new case fails on master and pins the exact type, or the message / position.
 - **Revert each `src` hunk alone: some test must go red** (#13713, #14330, #14563). Each changed
   arm gets its own assertion, positive and negated (#14431).
