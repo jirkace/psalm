@@ -492,6 +492,17 @@ test for each item that applies:
 - **Asked "is this an unavoidable trade-off?":** answer with the same behaviour of the sibling that exists today,
   the opt-out (`ignoreInternalFunctionFalseReturn`), and what a precise treatment would be (a separate feature).
   Keep a test of the untouched path (a call-map method) next to the changed one (#13350).
+- **`class-string<A>` vs `A::class` is invisible to the usual pins:** `@psalm-check-type-exact $x = A::class` and a
+  `@return A::class` both accept a `class-string<A>`, so a "literal" case passed before the fix (#14316). Pin it with a
+  comparison that only the literal makes impossible (`if ($x !== A::class)` → `TypeDoesNotContainType`).
+- **A reviewer's helper may not be loadable where the code runs:** `Path::isAbsolute()` broke `psalter -r` because the
+  CLI builds that message before `requireAutoloaders()`. Run the real entry points before swapping in a library
+  call, and answer with the crash output when you keep the hand-written version (#14345).
+- **Scan-time inference sees only what is scanned so far:** `SimpleTypeInferer` must not take the PHP constant for an
+  unqualified name in a namespace when a scanned file declares `<ns>\NAME`; defer to the resolver that mirrors PHP's
+  order, and state the ordering limit (declared later / another file) in the reply (#14325).
+- **When the fix is already on the branch but unanswered, answer with proof:** run each case at the head and at the
+  fix commit's parent (one worktree, copy the head's test file), and say which cases are guards (#14434, #14365).
 - **Reply format:** English; what was fixed and why, a "**Behaviour change**" list of exactly
   the verified effects, tests named, and what was *not* run. `@mention` after the push.
 
