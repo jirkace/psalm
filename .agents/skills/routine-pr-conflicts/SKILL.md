@@ -76,7 +76,10 @@ Such a PR gets the **rebase procedure** below, whether or not it currently confl
    not by taking one side.
 4. Big provider files (TaintTest, ...): after resolving, run the verification script from
    AGENTS.md ("Resolving merge conflicts in big provider files") — every 12-space
-   `'name' => [ ... ]` entry of both parents must appear verbatim in the result.
+   `'name' => [ ... ]` entry of both parents must appear verbatim in the result. Move the PR's
+   own cases next to their sibling cases: left at the top of the provider they conflict again.
+   Then read `git diff origin/master -- src tests` as in skill `psalm-pr-checklist`, section 4
+   (a clean merge can duplicate a line or drop a test).
 5. `php -l` on changed PHP files; `vendor/bin/phpcs` on them and check the exit code.
 6. Run only the PR's own new/changed test cases, one case at a time
    (`--filter '@caseName'`). Never whole files or suites; CI does that.

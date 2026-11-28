@@ -1,0 +1,117 @@
+---
+name: psalm-pr-checklist
+description: Use when picking a vimeo/psalm issue to work on, writing its fix or tests, before every push that opens or updates a pull request, and before applying a fix suggested by a reviewer or Bugbot.
+---
+
+# Checklist for vimeo/psalm pull requests
+
+Distilled from the reviews of the user's PRs (orklah, alies-dev, psalm-bot, Bugbot; through
+2026-11-28). Run the section that matches the step; every item that applies to the diff gets a
+test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
+
+## 1. Before writing code
+
+- **Search the user's own PRs** by the file and method you will touch, not only by issue number:
+  eight PRs were closed as duplicates of other PRs of the same author (#13187 of #12693, #13083
+  and #13369 of #12619, #12973 of #13195).
+- **Make sure it is a bug we should fix:** the documented syntax doesn't already work (#14597),
+  maintainers don't consider it intended (#12949, #14308), and the same approach wasn't refused
+  before: `gh pr list --repo vimeo/psalm --state all --search "<symbol or stub>"` (#12627
+  repeated the refused #6677).
+- **A tests-only PR** is worth opening only when the tests close an issue by themselves (#12924).
+
+## 2. The change
+
+**The most repeated review remark:** the fix is right for the reported case but treats something
+*conditional* as unconditional, which gives a false negative.
+
+1. **Skipped path:** the right of `&&`, `||`, `?:`, `??`; a branch that is not taken.
+2. **Early exit:** `return`, `break`, `continue`, `throw`, `exit` in a branch (assignments or
+   mutations on it don't reach the code after).
+3. **Alias or other spelling:** `self`/`static`/`parent`, a named class, a redeclared property, a
+   trait alias, a class-string.
+4. **Override:** the class (or an outer trait) overrides the method or property being followed.
+5. **Invalidation:** a later write, `unset()`, an impure call, a reference, the offsets of the
+   same variable.
+6. **Call and declaration forms:** variadic, by-reference, first-class callable, trait, nested,
+   named and unpacked arguments. Find an argument by parameter name, never by `getArgs()[N]`
+   alone, and treat an unpacked one conservatively (#12634, #13005, #13691, #14454, #14601).
+7. **The perf corpora:** the second most common remark is a new diagnostic in Symfony, Laravel or
+   Drupal (a lost type that became `mixed`); reproduce with a class that *uses* the trait or
+   extends the base, not only with the file alone.
+
+**Types.** For a changed check, reconciler or comparator, probe each shape against master:
+
+| Probe | Seen in |
+|---|---|
+| `mixed`, and a union containing `mixed` | #13690 |
+| template: unbounded, bounded, bounded by another template | #14347 |
+| union of literals, not only one literal | #14451 |
+| sealed shape, unsealed shape, optional keys | #14319, #14613 |
+| every member removed (must be `never`) | #12718 |
+
+- A rebuilt type carries the right flags and parts: `from_docblock` (#14321 lost it, #14431 kept
+  it where a fresh type belongs), `parent_nodes`, intersection `extra_types`, type arguments
+  (#14579).
+
+**Analysis flow.**
+- **Analyse an expression once.** A second pass applies `$i++` twice and repeats issues; use
+  `NodeDataProvider::markEvaluated()` / `unmarkEvaluated()` or the context from before the
+  condition (#12665, #12792, #13316).
+- **New state on `Context` needs a rule for every construct:** copied into branches, merged back,
+  invalidated — `if`, loops, `switch`, `try`/`catch`/`finally`, ternary, `match`, `&&`/`||`/`??`.
+  A flag merged by only some of them cost round after round (#13693).
+- **One problem, one issue.** Count the reports for a union receiver (`A|class-string<A>`,
+  `mixed|object`), a read and write of one offset (`??=`, by-reference) and re-analysis; messages
+  that differ per atomic defeat the dedupe of `IssueBuffer` (#12690, #12867, #14347).
+
+**Environment.**
+- The analysed PHP version is not the running one: don't take constant values, `==` semantics or
+  reflection from the host (#13200, #14359, #14369), and version-gate a stub or rule that differs
+  between versions (#12632, #13131).
+- Paired and generated files: the callmap is used when an extension stub isn't loaded, so fix both
+  (#15010); a newly stubbed function loses its dictionary flow entries (#14521);
+  `PropertyMap.php` is generated from `ManualPropertyMap.php` (#14341).
+- Code that runs per changed variable per variable in scope needs a cheap early exit and no array
+  copies (#13344 made a release 2.3 % slower).
+- The diff holds only the fix: no leftover hunks of abandoned attempts (#13745), unrelated
+  refactors (#13005, #13355) or tests of other bugs (#13362). A new public method outside
+  `Internal` becomes plugin API: mark it `@internal` or move it (#13344, #14352).
+
+## 3. Tests
+
+- **Put a new provider case next to its sibling cases, never at the top of the provider.**
+  Parallel PRs adding there conflict with each other, the most frequent reason for "please rebase
+  once more" (#14532, #14609, #14628).
+- Every new case fails on master and pins the exact type, or the message / position.
+- **Revert each `src` hunk alone: some test must go red** (#13713, #14330, #14563). Each changed
+  arm gets its own assertion, positive and negated (#14431).
+- The fixture tells the right answer from the likely wrong one: if resolving `parent` to the using
+  class gives the same result, redeclare the member there (#15015).
+- Never pin a wrong result: a valid case runs in PHP (#12994), and an asserted narrowing is true
+  for every value of the input type (#12753, #12763).
+- No byte offsets that move with CRLF line endings on Windows (#14569).
+- `TestConfig` enables an extension whenever the code mentions one of its classes; the CLI needs it
+  enabled. Cover the other path with `TestConfig::disableExtension()` (#14363, #15010).
+
+## 4. Before pushing
+
+- **After merging master, read `git diff origin/master -- src tests`:** a line both sides added is
+  now there twice (#13123, #14628), a test is gone (#13005, #14453), a method is duplicated
+  (#13293), a `@psalm-suppress` became unused (#14319).
+- Title and description match the final diff; the title becomes the merge commit message. Re-check
+  the Before block on fresh master (#13748, #14628).
+- `Fixes #N` only when every snippet of the issue is fixed on the head; else `Refs #N` (#12628,
+  #13313).
+
+## 5. After pushing
+
+- **Account for every added and removed issue of the perf report**, which must be of the current
+  head (#13316, #13707, #14439). A removed issue may be a lost detection (#14377). Put it in the
+  PR's behaviour-change comment, or draft it for the user where posting isn't allowed.
+- **Bugbot runs on request** (upstream skill `bugbot-review`: comment `bugbot review`, wait, repeat
+  on each new head). A false positive wants a short reply in its thread (#14458); draft it for the
+  user.
+- **A suggested fix is a hypothesis.** Test it before applying: maintainers' suggestions have had
+  gaps (#13707, #14340, #14480), and "fixing" a false Bugbot alarm added a false positive
+  (#14560).

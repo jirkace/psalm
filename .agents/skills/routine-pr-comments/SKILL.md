@@ -35,6 +35,8 @@ Relevant items:
 - bot findings: authors like `cursor` / `cursor[bot]` (Bugbot), `coderabbitai`, other `[bot]`;
 - maintainer comments or `CHANGES_REQUESTED` reviews: any human author other than
   `jirkace`, and issue-level comments newer than the user's last reply/commit;
+- `psalm-bot` posts automated maintainer reviews as an ordinary user: its **Blocking** and
+  **Should fix** findings are change requests, also in an `APPROVED` or `COMMENTED` review;
 - ignore the user's own comments and pure CI/status bots (codecov, labeler).
 
 Dedupe against the PR head: a finding on an outdated line may already be fixed.
@@ -42,7 +44,8 @@ Dedupe against the PR head: a finding on an outdated line may already be fixed.
 ## 2. Handle Bugbot / bot findings (auto-fix)
 
 1. Read the finding and the code at the PR head; verify it is real (reproduce with a
-   single test case when it is behavioural).
+   single test case when it is behavioural, and check what PHP itself does: "fixing" a false
+   alarm added a false positive, #14560).
 2. Fix the root cause in a scratch worktree `~/psalm-work/pr-<n>`, mirroring sibling guards
    and other call sites of the same mistake; add a test case for the finding that fails
    before and passes after.
@@ -50,7 +53,9 @@ Dedupe against the PR head: a finding on an outdated line may already be fixed.
    (`git_origin_jirkace`), never `origin`, never `--force` (only the rebase procedure may force, with a lease). No `Claude-Session:` trailer.
 4. If the finding is wrong, do not change code; say why in the report.
 5. After the push, resolve the bot thread (GraphQL `resolveReviewThread`) only when it
-   is fixed or clearly a false positive.
+   is fixed or clearly a false positive; for a false positive also put a short reply in the
+   report, maintainers expect one (#14458).
+6. Request the next Bugbot round on the new head (upstream skill `bugbot-review`).
 
 ## 3. Handle maintainer comments (conservative)
 
@@ -74,31 +79,13 @@ maintainer comment: done or needs the user (quote + URL). After pushes, CI resta
 Every maintainer or reviewer comment on any of the user's PRs, handled or not, is feedback on
 how the PRs are written. After handling a batch, add each lesson that applies beyond the one
 PR to the list below (one line, the rule first, the case in brackets), and drop or merge
-entries that turn out wrong or duplicate. Do this without being asked again, also when the
-user only pastes comment links. Also check the descriptions of the PRs you touched: no AI
-attribution line (`🤖 Generated with ...`, session link), title and text match the final behaviour.
+entries that turn out wrong or duplicate. A lesson that applies to most PRs, or that comes up
+again, belongs in skill `psalm-pr-checklist` instead (the one loaded before a push): move it
+there. Do this without being asked again, also when the user only pastes comment links. Also
+check the descriptions of the PRs you touched: no AI attribution line (`🤖 Generated with ...`,
+session link), title and text match the final behaviour.
 
-Lessons so far (maintainers `orklah`, `alies-dev`; Nov 2026):
-
-**The remark that repeats most (about 20 of 35 comments):** the fix is right for the reported case but
-treats something *conditional* as unconditional, which gives a false negative, and the review asks for a
-regression test of that exact case. Before every push, go through this list for the changed code and add a
-test for each item that applies:
-
-1. **Skipped path:** the right of `&&`, `||`, `?:`, `??`; a branch that is not taken.
-2. **Early exit:** `return`, `break`, `continue`, `throw`, `exit` in a branch (assignments or mutations on
-   it don't reach the code after).
-3. **Alias or other spelling:** `self`/`static`/`parent`, a named class, a redeclared property, a trait
-   alias, a class-string.
-4. **Override:** the class (or an outer trait) overrides the method or property being followed.
-5. **Invalidation:** a later write, `unset()`, an impure call, a reference, the offsets of the same
-   variable.
-6. **Variadic, by-reference, first-class callable, trait, nested:** the forms of the construct the fix
-   doesn't mention.
-7. **The perf corpora:** the second most common remark is a new diagnostic in Symfony, Laravel or Drupal
-   (a lost type that became `mixed`); reproduce with a class that *uses* the trait or extends the base,
-   not only with the file alone.
-
+Case lessons so far (maintainers `orklah`, `alies-dev`; Nov 2026):
 
 - **The perf report is the reviewers' test suite.** They read its issue diff by (type, file,
   message) for symfony, laravel and doctrine. Before pushing, ask which real code shape a
@@ -171,8 +158,8 @@ test for each item that applies:
   `git diff origin/master -- src` is empty, say so and leave the close/merge decision to the
   maintainers (#12836).
 - **Resolve conflicts in big provider files by taking master's file and re-inserting your
-  entries** programmatically (extract by entry name, insert at the start of the provider),
-  then check that the diff to master only adds lines (#12767).
+  entries** programmatically (extract by entry name, insert next to the sibling cases, not at
+  the start of the provider), then check that the diff to master only adds lines (#12767).
 - **A new diagnostic can be the twin of one the base already has.** Before changing code for a
   "new false positive", look for the sibling construct in the base output (the getter next
   to the one the PR touched, #12818): if the base reports the same issue there, the PR only
