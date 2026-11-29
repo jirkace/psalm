@@ -133,3 +133,14 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 - **A suggested fix is a hypothesis.** Test it before applying: maintainers' suggestions have had
   gaps (#13707, #14340, #14480), and "fixing" a false Bugbot alarm added a false positive
   (#14560).
+
+## 6. Comments on issues and pull requests
+
+- **Every sentence is proven by a run before it is posted.** A cause, a "works with X" or an
+  "is accepted" needs its own probe on the commit named in the comment: the output of the snippet
+  alone proves only the status. Reading a cause off the output is a guess; either run the probe
+  that shows it (a variant that removes the report, a trace, a debug print in the code path) or
+  leave the sentence out (2026-11-29: a comment on #6754 said a return type was fine, the probe
+  showed `InvalidArgument`; 30 status comments carried causes inferred from output only).
+- Write the comment after the probes, from their output, never before. If a claim cannot be
+  proven in the time there is, post the status alone and say what was not checked.
