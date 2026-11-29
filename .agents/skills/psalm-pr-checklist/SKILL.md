@@ -15,7 +15,8 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   contributors not be left thinking they worked for nothing (#15322, #15323, #15328). For every
   issue the PR will close or reference, run
   `bash .agents/skills/psalm-pr-checklist/other-pr.sh <issue>...` (path in the worktree of
-  `routine-pr-skills`) **twice**: before the worktree and right before `gh pr create`.
+  `routine-pr-skills`) **twice**: before the worktree and right before opening the PR
+  (`ship.sh`, section 4, runs it).
   - Exit `1`: drop the issue and report it. A better fix, a draft or an old PR changes nothing;
     only a maintainer hands an issue over. Offer the user review notes for the other PR.
   - Exit `2`: not checked, so don't open the PR.
@@ -108,7 +109,11 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 
 ## 4. Before pushing
 
-- Opening a new PR: run `other-pr.sh` again (section 1).
+- **Open a new PR only with `~/psalm-work/bin/ship.sh`** (usage at its top): it runs
+  `other-pr.sh`, pushes to the fork and creates the PR. **No `gh pr create`** (nor `gh api` or
+  another script opening a PR) without the user's explicit permission; this overrides AGENTS.md.
+- **When the script exits non-zero, ask the user how to go on.** Show its output and what already
+  happened; no retry, no manual steps instead, no edit of the script to get through.
 - **After merging master, read `git diff origin/master -- src tests`:** a line both sides added is
   now there twice (#13123, #14628), a test is gone (#13005, #14453), a method is duplicated
   (#13293), a `@psalm-suppress` became unused (#14319).
