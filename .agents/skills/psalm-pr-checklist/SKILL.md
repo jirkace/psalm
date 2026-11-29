@@ -144,3 +144,14 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   showed `InvalidArgument`; 30 status comments carried causes inferred from output only).
 - Write the comment after the probes, from their output, never before. If a claim cannot be
   proven in the time there is, post the status alone and say what was not checked.
+
+## 7. A reproducing issue is not finished with a status comment
+
+- **When an issue still reproduces, find the cause before reporting.** Shrink the snippet, vary
+  one thing at a time, put a debug print in the code path and name the function that decides. A
+  table of variants is not a cause. Then fix it (PR) or say exactly where the fix would go and
+  what stops it (a pinned test, a maintainer decision).
+- **Never write "I did not look for the cause" in a report or a comment.** Looking is the job.
+  If time really runs out, say what was already ruled out and what the next probe is, not that
+  nothing was tried (2026-11-29: #11186 and #3629 were commented as "still reproduces" without
+  a cause, and the user rejected that).
