@@ -11,6 +11,18 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 
 ## 1. Before writing code
 
+- **Never compete with another contributor's PR.** A maintainer closed such PRs and asked that
+  contributors not be left thinking they worked for nothing (#15322, #15323, #15328). For every
+  issue the PR will close or reference, run
+  `bash .agents/skills/psalm-pr-checklist/other-pr.sh <issue>...` (path in the worktree of
+  `routine-pr-skills`) **twice**: before the worktree and right before `gh pr create`.
+  - Exit `1`: drop the issue and report it. A better fix, a draft or an old PR changes nothing;
+    only a maintainer hands an issue over. Offer the user review notes for the other PR.
+  - Exit `2`: not checked, so don't open the PR.
+  - A candidate list, a report's `prs` field and a context summary are snapshots, never the check:
+    #15240 showed up in a listing three hours before #15323 was opened.
+  - Read the issue comments for a claim ("I'll take this"): the script doesn't see those, nor a
+    PR that never names the issue.
 - **Search the user's own PRs** by the file and method you will touch, not only by issue number:
   eight PRs were closed as duplicates of other PRs of the same author (#13187 of #12693, #13083
   and #13369 of #12619, #12973 of #13195).
@@ -96,6 +108,7 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 
 ## 4. Before pushing
 
+- Opening a new PR: run `other-pr.sh` again (section 1).
 - **After merging master, read `git diff origin/master -- src tests`:** a line both sides added is
   now there twice (#13123, #14628), a test is gone (#13005, #14453), a method is duplicated
   (#13293), a `@psalm-suppress` became unused (#14319).
