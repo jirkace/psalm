@@ -129,10 +129,15 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   (`gh pr ready <n> --repo vimeo/psalm --undo`). Mark it ready (`gh pr ready <n> --repo vimeo/psalm`)
   only when all of these hold for the **current head**:
   1. CI is green except `label` (a failure that comes from a red master still blocks: wait for the
-     fix, then re-run);
+     fix, then re-run). A flaky test counts as green only when the same job passed on a head with the
+     same code; say so in a PR comment;
   2. Bugbot found nothing new, or every finding is fixed or answered;
-  3. the perf report is accounted for (next item);
-  4. no conflicts, the title and description match the diff, and every review point is handled.
+  3. no conflicts, the title and description match the diff, and every review point is handled.
+
+  The perf workflow **skips drafts** (`.github/workflows/perf.yml`) and starts on
+  `ready_for_review`: after marking ready, wait for the report and account for it (next item). An
+  unwanted change in it sends the PR back to draft. For a change of shared analysis code, compare the
+  local corpora first (`~/psalm-work/bin/corp.sh`).
 
   Report which PRs are still drafts and what each one waits for.
 - **Account for every added and removed issue of the perf report**, which must be of the current
