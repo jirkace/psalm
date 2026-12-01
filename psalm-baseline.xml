@@ -2189,7 +2189,6 @@
     </ComplexMethod>
     <RiskyTruthyFalsyComparison>
       <code><![CDATA[$params]]></code>
-      <code><![CDATA[$parent_class]]></code>
       <code><![CDATA[$self_class]]></code>
       <code><![CDATA[$self_class]]></code>
       <code><![CDATA[$self_class]]></code>
