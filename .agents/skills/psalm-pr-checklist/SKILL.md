@@ -110,7 +110,7 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 ## 4. Before pushing
 
 - **Open a new PR only with `~/psalm-work/bin/ship.sh`** (usage at its top): it runs
-  `other-pr.sh`, pushes to the fork and creates the PR. **No `gh pr create`** (nor `gh api` or
+  `other-pr.sh`, pushes to the fork and creates the PR as a draft (section 5). **No `gh pr create`** (nor `gh api` or
   another script opening a PR) without the user's explicit permission; this overrides AGENTS.md.
 - **When the script exits non-zero, ask the user how to go on.** Show its output and what already
   happened; no retry, no manual steps instead, no edit of the script to get through.
@@ -124,6 +124,17 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 
 ## 5. After pushing
 
+- **A pull request is a draft until you judge it ready to merge** (user instruction, 2026-12-01).
+  `ship.sh` opens it as a draft; when you push to a PR that is already ready, switch it back
+  (`gh pr ready <n> --repo vimeo/psalm --undo`). Mark it ready (`gh pr ready <n> --repo vimeo/psalm`)
+  only when all of these hold for the **current head**:
+  1. CI is green except `label` (a failure that comes from a red master still blocks: wait for the
+     fix, then re-run);
+  2. Bugbot found nothing new, or every finding is fixed or answered;
+  3. the perf report is accounted for (next item);
+  4. no conflicts, the title and description match the diff, and every review point is handled.
+
+  Report which PRs are still drafts and what each one waits for.
 - **Account for every added and removed issue of the perf report**, which must be of the current
   head (#13316, #13707, #14439). A removed issue may be a lost detection (#14377). Put it in the
   PR's behaviour-change comment, or draft it for the user where posting isn't allowed.
