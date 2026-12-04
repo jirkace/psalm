@@ -110,7 +110,7 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 ## 4. Before pushing
 
 - **Open a new PR only with `~/psalm-work/bin/ship.sh`** (usage at its top): it runs
-  `other-pr.sh`, pushes to the fork and creates the PR as a draft (section 5). **No `gh pr create`** (nor `gh api` or
+  `other-pr.sh`, pushes to the fork and opens the PR ready for review (section 5). **No `gh pr create`** (nor `gh api` or
   another script opening a PR) without the user's explicit permission; this overrides AGENTS.md.
 - **When the script exits non-zero, ask the user how to go on.** Show its output and what already
   happened; no retry, no manual steps instead, no edit of the script to get through.
@@ -124,22 +124,12 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 
 ## 5. After pushing
 
-- **A pull request is a draft until you judge it ready to merge** (user instruction, 2026-12-01).
-  `ship.sh` opens it as a draft; when you push to a PR that is already ready, switch it back
-  (`gh pr ready <n> --repo vimeo/psalm --undo`). Mark it ready (`gh pr ready <n> --repo vimeo/psalm`)
-  only when all of these hold for the **current head**:
-  1. CI is green except `label` (a failure that comes from a red master still blocks: wait for the
-     fix, then re-run). A flaky test counts as green only when the same job passed on a head with the
-     same code; say so in a PR comment;
-  2. Bugbot found nothing new, or every finding is fixed or answered;
-  3. no conflicts, the title and description match the diff, and every review point is handled.
-
-  The perf workflow **skips drafts** (`.github/workflows/perf.yml`) and starts on
-  `ready_for_review`: after marking ready, wait for the report and account for it (next item). An
-  unwanted change in it sends the PR back to draft. For a change of shared analysis code, compare the
-  local corpora first (`~/psalm-work/bin/corp.sh`).
-
-  Report which PRs are still drafts and what each one waits for.
+- **Open pull requests ready for review, never as draft** (orklah's request, 2026-12-04): the perf
+  report (`.github/workflows/perf.yml`) and Bugbot don't run on drafts, and a maintainer reads a
+  draft as "don't review". So do the checks of section 4 before opening. A PR that is still a draft
+  gets `gh pr ready <n> --repo vimeo/psalm` once it has no conflict. After opening, wait for CI,
+  Bugbot and the perf report; for a change of shared analysis code compare the local corpora before
+  opening (`~/psalm-work/bin/corp.sh`).
 - **Account for every added and removed issue of the perf report**, which must be of the current
   head (#13316, #13707, #14439). A removed issue may be a lost detection (#14377). Put it in the
   PR's behaviour-change comment, or draft it for the user where posting isn't allowed.
