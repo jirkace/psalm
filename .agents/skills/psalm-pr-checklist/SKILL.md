@@ -31,6 +31,10 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   maintainers don't consider it intended (#12949, #14308), and the same approach wasn't refused
   before: `gh pr list --repo vimeo/psalm --state all --search "<symbol or stub>"` (#12627
   repeated the refused #6677).
+- **Prefer the smallest fix at the place that reports the issue** over changing how far the analysis goes.
+  Where Psalm stops on purpose (after a missing class the types have a hole), going on produces noise: #15445
+  added ~2,000 corpus issues and was reduced to "don't report unused params when the analysis stopped"
+  (maintainer, 2026-12-09). Check what the analyzer already returns (`analyze() === false`) before adding paths.
 - **A tests-only PR** is worth opening only when the tests close an issue by themselves (#12924).
 
 ## 2. The change

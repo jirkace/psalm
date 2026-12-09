@@ -490,6 +490,21 @@ Case lessons so far (maintainers `orklah`, `alies-dev`; Nov 2026):
   order, and state the ordering limit (declared later / another file) in the reply (#14325).
 - **When the fix is already on the branch but unanswered, answer with proof:** run each case at the head and at the
   fix commit's parent (one worktree, copy the head's test file), and say which cases are guards (#14434, #14365).
+- **Review rounds that keep finding new cases mean the approach is wrong, so say it:** when each round of a
+  (semi-automatic) review asks for one more fix of the same kind, or the PR adds hundreds of corpus issues, stop
+  patching, tell the maintainer the review is going nowhere and propose the smallest fix at the place that reports
+  the issue. orklah asked for exactly this on 2026-12-09 ("don't hesitate if my semi-auto reviews go nowhere or
+  you need to prioritize some PR"); also ask him to prioritise a PR when it blocks others. Case: #15445 resumed the
+  analysis after a missing class (~2,000 new issues) and was reduced to one check in `FunctionLikeAnalyzer`.
+- **Reducing a PR without a force push:** merge `origin/master` with `-s ours --no-commit`, `git read-tree -u
+  --reset origin/master`, re-apply the small fix, commit; say in the reply that the tree is master plus N files.
+- **A maintainer-accepted behaviour change goes into the PR description and into a pinning test** (one line after
+  the Before/After, a case asserting the new type) when asked for it (#15353, `Arr::wrap(array|string)`).
+- **CI analyses the merge with current master:** a method at the `ComplexMethod` limit can fail `build` although
+  self-analysis of the branch is clean; merge master before the final self-analysis and move a block into a helper,
+  never suppress (#15353, `TemplateStandinTypeReplacer::replace()`).
+- **Fixes found along the way go out as separate small PRs** when the maintainer offers it; `w.sh` needs an issue
+  number, so file the issue with the repro first (#16463 → #16464).
 - **Reply format:** English; what was fixed and why, a "**Behaviour change**" list of exactly
   the verified effects, tests named, and what was *not* run. `@mention` after the push.
 
