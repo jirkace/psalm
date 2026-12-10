@@ -45,6 +45,9 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   case may pin the opposite on purpose. "PHP really does this" is not enough. #16246 (the whole
   bound, `null` included) broke a case of #16072, and #16092 (`1 == $object` kept as `1`) broke
   `preventWeakEqualityToObject`, pinned since 2018; both were reverted after CI went red.
+- **`UnionTypeComparator::isContainedBy()` is Psalm's containment, not PHP's:** by default an `int` fits a
+  `float` (`$allow_float_int_equality`). For a check that mirrors what PHP accepts (signature variance), pass
+  `false` and add a case PHP rejects with a fatal error (#16508, Bugbot: `gc(float)` for `gc(int)`).
 - **A behaviour a comment in the source explains is a decision, not a slip** (#16262:
   `Type::combineArrayWithWrite()` lets a nested write fill the other keys). Leave it to the
   maintainers.
