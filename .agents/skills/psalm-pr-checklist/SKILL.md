@@ -24,6 +24,12 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
     #15240 showed up in a listing three hours before #15323 was opened.
   - Read the issue comments for a claim ("I'll take this"): the script doesn't see those, nor a
     PR that never names the issue.
+  - An author who fixes their own reports may have a PR minutes after filing, before the timeline
+    links it: for #16492 the script said "free", and `ship.sh` found the author's draft #16495 only
+    after the fix was written. For a fresh issue, list the open PRs of its author and compare titles.
+- **Check your own open PRs for the same area before starting:** #16218 was already covered by the
+  open #16092 it was found in (`grep` the issue notes for the function and the symptom), so no new
+  branch was needed.
 - **Search the user's own PRs** by the file and method you will touch, not only by issue number:
   eight PRs were closed as duplicates of other PRs of the same author (#13187 of #12693, #13083
   and #13369 of #12619, #12973 of #13195).
@@ -35,6 +41,13 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   Where Psalm stops on purpose (after a missing class the types have a hole), going on produces noise: #15445
   added ~2,000 corpus issues and was reduced to "don't report unused params when the analysis stopped"
   (maintainer, 2026-12-09). Check what the analyzer already returns (`analyze() === false`) before adding paths.
+- **Before making Psalm report less or infer a wider type, grep `tests/` for the construct:** a
+  case may pin the opposite on purpose. "PHP really does this" is not enough. #16246 (the whole
+  bound, `null` included) broke a case of #16072, and #16092 (`1 == $object` kept as `1`) broke
+  `preventWeakEqualityToObject`, pinned since 2018; both were reverted after CI went red.
+- **A behaviour a comment in the source explains is a decision, not a slip** (#16262:
+  `Type::combineArrayWithWrite()` lets a nested write fill the other keys). Leave it to the
+  maintainers.
 - **A tests-only PR** is worth opening only when the tests close an issue by themselves (#12924).
 
 ## 2. The change
@@ -123,6 +136,12 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   (#13293), a `@psalm-suppress` became unused (#14319).
 - Title and description match the final diff; the title becomes the merge commit message. Re-check
   the Before block on fresh master (#13748, #14628).
+  Master may have fixed exactly the example while the PR's test still fails there for other lines:
+  #16309 fixed the `= null` callback of #15449's description, the variant without the default was
+  left. Run the Before snippet itself on master after each merge of it.
+- **`ComplexMethod` on a method the merge pushed over the limit:** move the whole decision into a
+  helper, so the big method keeps one call. A helper for a part of the condition made the graph
+  larger (#15449: 203, then 206, then under the limit).
 - `Fixes #N` only when every snippet of the issue is fixed on the head; else `Refs #N` (#12628,
   #13313).
 
