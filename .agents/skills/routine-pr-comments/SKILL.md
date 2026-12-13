@@ -495,7 +495,7 @@ Case lessons so far (maintainers `orklah`, `alies-dev`; Nov 2026):
   patching, tell the maintainer the review is going nowhere and propose the smallest fix at the place that reports
   the issue. orklah asked for exactly this on 2026-12-09 ("don't hesitate if my semi-auto reviews go nowhere or
   you need to prioritize some PR"); also ask him to prioritise a PR when it blocks others. Case: #15445 resumed the
-  analysis after a missing class (~2,000 new issues) and was reduced to one check in `FunctionLikeAnalyzer`.
+  analysis after a missing class (~2,000 new issues) and was reduced to one check in `FunctionLikeAnalyzer`. He thanked for the heads up ("the review was leading you to the wrong way"), so saying it early is the wanted behaviour; see the first bullet of `psalm-pr-checklist` section 5 on examining every comment.
 - **Reducing a PR without a force push:** merge `origin/master` with `-s ours --no-commit`, `git read-tree -u
   --reset origin/master`, re-apply the small fix, commit; say in the reply that the tree is master plus N files.
 - **A maintainer-accepted behaviour change goes into the PR description and into a pinning test** (one line after

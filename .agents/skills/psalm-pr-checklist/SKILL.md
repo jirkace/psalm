@@ -226,6 +226,13 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 - **Bugbot runs on request** (upstream skill `bugbot-review`: comment `bugbot review`, wait, repeat
   on each new head). A false positive wants a short reply in its thread (#14458); draft it for the
   user.
+- **Every comment of orklah or Bugbot is examined, not just followed: is it the right way?** Check the
+  suggestion against a probe, against master's tests and against the size of the diff it asks for, and
+  look at the series of rounds as a whole. If it leads the wrong way, say so with the evidence (a run, the
+  corpus count) instead of implementing it. orklah wants that: on #15445 nine rounds of his review added
+  ~2,000 corpus issues; after I raised it he wrote "Thanks for the heads up, the review was leading you
+  to the wrong way" and reduced the PR to one check. His own suggested rule was wrong in #15339 ("my
+  mistake") and his Windows diagnosis in #15156 ("tempnam() was a wrong lead").
 - **A suggested fix is a hypothesis.** Test it before applying: maintainers' suggestions have had
   gaps (#13707, #14340, #14480), and "fixing" a false Bugbot alarm added a false positive
   (#14560).
