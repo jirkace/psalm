@@ -505,6 +505,30 @@ Case lessons so far (maintainers `orklah`, `alies-dev`; Nov 2026):
   never suppress (#15353, `TemplateStandinTypeReplacer::replace()`).
 - **Fixes found along the way go out as separate small PRs** when the maintainer offers it; `w.sh` needs an issue
   number, so file the issue with the repro first (#16463 → #16464).
+- **Sweep 2026-11-13..12-13** (orklah: 91 substantive comments among ~1,000, the rest "bugbot review" triggers
+  and merge thanks; Bugbot: 153 findings on 595 PRs). Bugbot's findings fall into a few classes, which the
+  checklist (`psalm-pr-checklist`, section 2) turns into pre-push questions: missing guard on an index or a
+  nullable (the High ones), a sibling site not mirrored, flow state merged by only some constructs (`finally`,
+  `continue` cases, `break N`, ternary, by-ref capture, `compact()`), unpacked shapes with optional keys, template
+  bounds with an intersection, parser changes breaking old syntax, wrong test expectations.
+- **A new annotation or feature is reviewed against a fixed list** (orklah on #13353-#13355, `@psalm-overload`):
+  templates in the new tag; validation against the real signature at scan time (`InvalidDocblock`, renamed
+  parameters break named arguments); a union argument against several candidates; a missing return type falls
+  back to the real one, the same rule for functions, methods and constructors; the message names the tag; every
+  call form (static, `new self`/`new static`, `parent::__construct()`, first-class callable, named arguments,
+  override of a method that has it); taint sinks and `@param-out` of the real parameters still apply; the docs
+  example agrees with what the tests pin (it claimed two issues, the test one); a refactor that moves code goes in
+  its own commit. In a stack of PRs the points of the lower PR apply to the upper ones.
+- **Skipping analysis silently is a design question** (#13213): a skipped body should be visible (a dedicated
+  issue that survives a baseline, or a longer message), and note that master already analyses the body when the
+  issue is suppressed. Offer the options and ask.
+- **Rework rounds can chase a PR master has already fixed:** run every case of the PR against the current
+  merge-base before each round. #15339 (and #12924, #12771, #15407) were closed after rounds because master's
+  own change made the cases pass; the one case left expected a false positive that came from the maintainer's own
+  suggested rule, so check a suggested rule against a probe too.
+- **Taint propagation has several entry points** (#13112): a call through `parent::`, an override with a variadic
+  parameter (`getDispatchNode()` nodes keyed `max($param_offset, $i)`) and a named argument after positional ones
+  each lost the taint after the direct-call fix; a lookup loop that exists twice becomes one method.
 - **Reply format:** English; what was fixed and why, a "**Behaviour change**" list of exactly
   the verified effects, tests named, and what was *not* run. `@mention` after the push.
 
