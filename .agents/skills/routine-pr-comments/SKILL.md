@@ -61,8 +61,10 @@ Dedupe against the PR head: a finding on an outdated line may already be fixed.
 
 - A request to rebase: do it with the rebase procedure of skill `routine-pr-conflicts`
   (section 2b, includes `--force-with-lease`), even when the PR has no conflict.
-- A concrete, unambiguous change request (rename, add a test, fix a typo): implement it,
-  push as above, and put a proposed one-line reply in the report.
+- A concrete, unambiguous change request (rename, add a test, fix a typo): first examine it as
+  in `psalm-pr-checklist` section 5 (probe, master's tests, size of the diff it asks for). If it
+  holds, implement it, push as above, and put a proposed one-line reply in the report. If it
+  leads the wrong way, do not implement it: put the evidence and a proposed reply in the report.
 - Questions, design disagreements, or anything needing a decision: do not act and do not
   reply. Quote the comment with its URL in the report for the user.
 - Never post replies, resolve human threads, or request re-review without the user's
