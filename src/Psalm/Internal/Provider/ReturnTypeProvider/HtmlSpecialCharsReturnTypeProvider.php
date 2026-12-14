@@ -9,6 +9,8 @@ use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
+use Psalm\Type\Atomic\TClassString;
+use Psalm\Type\Atomic\TDependentGetClass;
 use Psalm\Type\Atomic\TLiteralInt;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNumericString;
@@ -99,7 +101,11 @@ final class HtmlSpecialCharsReturnTypeProvider implements FunctionReturnTypeProv
         // ASCII is valid in every encoding htmlspecialchars() supports
         $is_ascii = true;
         foreach ($string_type->getAtomicTypes() as $atomic) {
-            if ($atomic instanceof TNumericString) {
+            // a class name is an identifier: ASCII for all practical purposes
+            if ($atomic instanceof TNumericString
+                || $atomic instanceof TClassString
+                || $atomic instanceof TDependentGetClass
+            ) {
                 continue;
             }
 

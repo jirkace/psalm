@@ -4458,6 +4458,30 @@ final class FunctionCallTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.1',
             ],
+            'htmlspecialcharsOfAClassStringWithFlagsThatDoNotSubstituteIsNonEmpty' => [
+                'code' => <<<'PHP'
+                    <?php
+                    /**
+                     * @param class-string $class
+                     * @param class-string<Exception> $exception_class
+                     * @param non-empty-string $s
+                     */
+                    function f(object $o, string $class, string $exception_class, string $s): void {
+                        $of_class = htmlspecialchars($class, ENT_QUOTES);
+                        $of_class_of_object = htmlspecialchars($o::class, ENT_QUOTES);
+                        $of_templated_class = htmlspecialchars($exception_class, ENT_QUOTES | ENT_IGNORE);
+                        $of_other_string = htmlspecialchars($s, ENT_QUOTES);
+
+                        /** @psalm-check-type-exact $of_class = non-empty-string */
+                        /** @psalm-check-type-exact $of_class_of_object = non-empty-string */
+                        /** @psalm-check-type-exact $of_templated_class = non-empty-string */
+                        /** @psalm-check-type-exact $of_other_string = string */
+                    }
+                    PHP,
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.1',
+            ],
             'htmlspecialcharsBefore81DoesNotSubstituteByDefault' => [
                 'code' => <<<'PHP'
                     <?php
