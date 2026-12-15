@@ -30,6 +30,31 @@ check is `label` counts as green. `pending` is not a failure; leave it for the n
 For run lookups use `gh run list --repo vimeo/psalm --commit <sha>` (`--branch` can be
 stale). Make sure the run belongs to the PR's current head sha.
 
+## 1b. Sweeping all PRs without a 504
+
+`gh pr list --json ...,statusCheckRollup` over 100+ PRs makes GitHub answer `HTTP 504 Gateway Timeout`
+(GraphQL query too heavy: ~65 check contexts per PR). Rate limit is NOT the cause (4999/5000 left
+when it failed); retrying the same heavy query fails the same way. Do this instead:
+
+- **List with light fields only** (`number,headRefOid,mergeable,title`, `--limit 300`); never put
+  `statusCheckRollup`, `commits`, `comments` or `reviews` into a list query.
+- **Read check state per PR over REST**: `gh api "repos/vimeo/psalm/commits/<sha>/check-runs?per_page=100"`
+  (count `conclusion=="failure"` except `label`, and `status!="completed"`).
+- **At most 3 PRs in flight** (`xargs -P 3`), `sleep 0.3` between calls, every call through
+  `scripts/ghretry.sh` (retries 5xx/429/secondary limit with exponential backoff + jitter, prints
+  output only on success).
+- **Ask only for what is new**: comments `?since=<head commit date>` and then filter
+  `created_at > head commit date and user != jirkace` (reviews have no `since`; filter by `submitted_at`).
+  Unresolved bot threads need GraphQL `reviewThreads(first:100)` per PR: small, so one PR per call.
+- `scripts/prsweep.sh` does all of this for the 114 PRs in ~3 minutes and ~230 REST calls
+  (columns: pr, mergeable, behind, red-non-label, pending, new human/bot comments since the head
+  commit, unresolved non-outdated bot threads, title). Never pipe the output of `xargs` through
+  `head`: it kills the pipeline.
+- `mergeable` is `UNKNOWN` for a while after master moved; re-query later instead of acting on it.
+- A PR whose only red checks are one shard + `Unit Tests - 9` and whose run is older than a master
+  fix is **stale red**, not a failure to fix; psalm-bot may still call it "Blocking": confirm with the
+  failing test name from `gh run view --job <id> --log` and check that master fixed that case.
+
 ## 2. Diagnose each failure from the log
 
 ```bash
