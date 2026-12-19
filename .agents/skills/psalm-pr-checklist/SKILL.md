@@ -113,6 +113,8 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 | member order: `A\|B` and `B\|A` give the same verdict | #13709 |
 | template whose bound has an intersection (`T&Stringable`); `hasTemplate()` sees the top level only | #14592, #14594, #16458 |
 | an assertion in the then **and** the else branch, and as a docblock `assert-if-true` | #13365 |
+| variance: invariant, covariant **and** contravariant; `template_covariants[$i]` is false for a contravariant template too, use `getTemplateVariance($i)` | #17595 |
+| template intersected with templates (`T&U`): one bounded, one unbounded, both unbounded; a `mixed` bound can be null or false too | #15298 |
 
 - **Decide per item, not from a union of all items:** the key types of every item of a literal joined
   into one union made an always-invalid key "possibly invalid" as soon as another item's key was valid
@@ -157,6 +159,8 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   sharing the kind want the same direction: a cap (`min($s, 5)`) is safe for a delay but is the attack
   for a curl speed limit, which shares `sleep` (#16959). A rule that only fits some sinks belongs where the
   argument meets the sink (`ArgumentAnalyzer::getArgumentTaints()`), not in `Union::getTaintsToRemove()`.
+- **A reviewer's "optional" duplication remark comes back before merge:** when a new branch repeats the policy of
+  its sibling (guards, constraint, bounds), extract one helper that both call and pass only what differs (#16560).
 - **Guard every index and nullable result you add.** Bugbot's High findings are mostly this:
   `getStorage()` (#15447 twice, #16451, #14399), `vars_in_scope[$id]` (#15324), `vars_at_breaks` null
   without a jump (#14541), `getParams()[0]` of a closure without parameters (#15419), a callmap `[0]`
