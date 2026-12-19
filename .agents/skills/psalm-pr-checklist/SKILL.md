@@ -75,7 +75,9 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
    it on master. #16972 fixed `isset($this->p) && $debug` and lost `UninitializedProperty` and
    `PropertyNotSetInConstructor` for it; `$debug && isset($this->p)` still reported.
 2. **Early exit:** `return`, `break`, `continue`, `throw`, `exit` in a branch (assignments or
-   mutations on it don't reach the code after).
+   mutations on it don't reach the code after). A `finally` is also entered from a `yield` or
+   `yield from` (a suspended generator that is destroyed) and from a `goto` out of the `try`
+   (#16577: found by orklah, still open six days later).
 3. **Alias or other spelling:** `self`/`static`/`parent`, a named class, a redeclared property, a
    trait alias, a class-string; `Foo::$bar` next to `$a->b` in var-id code (#12702); the nullsafe
    node next to the plain one, and `''`, `'0'`, `0.0`, `[]` next to `false`/`null` as falsy operands
@@ -86,6 +88,15 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 6. **Call and declaration forms:** variadic, by-reference, first-class callable, trait, nested,
    named and unpacked arguments. Find an argument by parameter name, never by `getArgs()[N]`
    alone, and treat an unpacked one conservatively (#12634, #13005, #13691, #14454, #14601).
+   `getArgs()` asserts `!isPartialFunctionApplication()`: a new `->getArgs()` on a call with a
+   known name crashes on `$r->m(...)` and `$r->m(?)` (#16988).
+8. **Nested and desugared forms:** a `match` with three arms or more and a chained `??` are
+   nested ternaries; a ternary whose branch never completes returns early in `TernaryAnalyzer`; a
+   `catch` passes only the assigned ids, `finally` the possibly assigned ones too. A fix for the
+   outer two-branch merge misses all of them (#17111).
+9. **The trait's storage is not the class's:** `MethodComparator` and `FunctionLikeAnalyzer` get the
+   trait's storage for a method the trait brings, so a check of `deprecated`, `final` or the
+   suppressions of the using class reads the trait (#16548).
 7. **The perf corpora:** the second most common remark is a new diagnostic in Symfony, Laravel or
    Drupal (a lost type that became `mixed`); reproduce with a class that *uses* the trait or
    extends the base, not only with the file alone.
@@ -103,6 +114,16 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 | template whose bound has an intersection (`T&Stringable`); `hasTemplate()` sees the top level only | #14592, #14594, #16458 |
 | an assertion in the then **and** the else branch, and as a docblock `assert-if-true` | #13365 |
 
+- **Decide per item, not from a union of all items:** the key types of every item of a literal joined
+  into one union made an always-invalid key "possibly invalid" as soon as another item's key was valid
+  (#16979). Likewise per atomic, from what each one certainly is: `Union::hasString()` doesn't see
+  `get_class($x)` (`TDependentGetClass`), so "has no string" read a class-name pair as no class (#16201).
+- **A change to how a common type is represented reaches `TypeCombiner`:** making native `Stringable`
+  generic (`Stringable[impure]`) stopped it from absorbing subtypes, and `UriLike|Stringable|string`
+  stayed wide across the Laravel corpus (#16667). Probe `A|SubOfA` in both orders.
+- **A second syntax for the same write gives the plain write's result:** assert the alternative form and
+  the plain form side by side in one case. A write through a reference under a nullable item kept the
+  item's keys as required where `$a['x']['y'] = 5` gives `z?:` (#17237).
 - A rebuilt type carries the right flags and parts: `from_docblock` (#14321 lost it, #14431 kept
   it where a fresh type belongs), `parent_nodes`, intersection `extra_types`, type arguments
   (#14579).
@@ -129,6 +150,13 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   check** (#12633: `ImagickPixelColorReturnTypeProvider`); fix the check.
 - **Unpacked arguments with optional keys:** the definite count is the required keys only, and optional
   ones must not advance `next_param_offset` (Bugbot four times: #14415, #15368, #16531, #16020).
+- **Recursion through bounds or graphs needs a termination argument and a test that tries to break it:**
+  eager type-variable propagation ran out of memory when an upper bound held a type variable itself
+  (#16656, `Box`/`Pair` snippet); add a case where two values hold each other.
+- **A taint removed by the value's type applies to every sink of that taint kind.** Check that all sinks
+  sharing the kind want the same direction: a cap (`min($s, 5)`) is safe for a delay but is the attack
+  for a curl speed limit, which shares `sleep` (#16959). A rule that only fits some sinks belongs where the
+  argument meets the sink (`ArgumentAnalyzer::getArgumentTaints()`), not in `Union::getTaintsToRemove()`.
 - **Guard every index and nullable result you add.** Bugbot's High findings are mostly this:
   `getStorage()` (#15447 twice, #16451, #14399), `vars_in_scope[$id]` (#15324), `vars_at_breaks` null
   without a jump (#14541), `getParams()[0]` of a closure without parameters (#15419), a callmap `[0]`
@@ -148,6 +176,10 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   that differ per atomic defeat the dedupe of `IssueBuffer` (#12690, #12867, #14347).
 
 **Environment.**
+- **Moving code to another PHP version changes what is reserved and what is gated:** reading stubs as the
+  newest version turned `class Match` into a parse error (fall back to the analysed version), and every
+  `analysis_php_version_id` gate must be checked: syntax gates follow the new version, checks of the
+  analysed code stay (#16610).
 - The analysed PHP version is not the running one: don't take constant values, `==` semantics or
   reflection from the host (#13200, #14359, #14369), and version-gate a stub or rule that differs
   between versions (#12632, #13131).
@@ -220,6 +252,12 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 - **A CI failure on one OS: read the failing log before changing test infrastructure.** For #15156 a
   plausible cause (`tempnam()` on Windows) led to edits in five end-to-end test files that broke three
   other classes; the log showed one class sharing a directory, and orklah asked to revert them.
+- **Compare with master through a merge, not the bare head:** a head whose base is days old shows
+  master's own changes as the PR's (#17237: a `MixedArgument` from master's newer `isset && is_array`
+  narrowing; #17229 likewise). `bin/mergeprobe.sh <n>` gives the merged state.
+- **A local corpus is a subset of the perf report's:** "Drupal unchanged" on the local corpus was wrong
+  for #17237 because `views/src/Hook` isn't in it. Run the reported file with a config that has it in
+  `projectFiles` and the rest as `extraFiles` before writing "unchanged", and explain every line.
 - **Account for every added and removed issue of the perf report**, which must be of the current
   head (#13316, #13707, #14439). A removed issue may be a lost detection (#14377). Put it in the
   PR's behaviour-change comment, or draft it for the user where posting isn't allowed.

@@ -41,6 +41,12 @@ Relevant items:
 
 Dedupe against the PR head: a finding on an outdated line may already be fixed.
 
+**A review older than the last push is not handled until each of its points is checked on the head.**
+Split a `CHANGES_REQUESTED` review into its points (numbered items, "smaller points", "while there"),
+run every snippet on the current head and find the test that pins it. A push that only merged master
+covers no code point. #16577 lost orklah's `yield`/`goto` point and #17237 his "smaller point" for days
+because the review was older than the last push (audit of 38 PRs, 2026-12-19).
+
 ## 2. Handle Bugbot / bot findings (auto-fix)
 
 1. Read the finding and the code at the PR head; verify it is real (reproduce with a
