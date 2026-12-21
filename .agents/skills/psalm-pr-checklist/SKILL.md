@@ -268,6 +268,9 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 - **Bugbot runs on request** (upstream skill `bugbot-review`: comment `bugbot review`, wait, repeat
   on each new head). A false positive wants a short reply in its thread (#14458); draft it for the
   user.
+- **A Bugbot finding handled in another issue or PR gets a reply in its thread** (user rule
+  2026-12-21, #17879): as soon as the other issue/PR exists, reply with its link, why it isn't fixed
+  in this PR and the evidence (e.g. master's direct calls behave the same). Don't resolve the thread.
 - **Every comment of orklah or Bugbot is examined, not just followed: is it the right way?** Check the
   suggestion against a probe, against master's tests and against the size of the diff it asks for, and
   look at the series of rounds as a whole. If it leads the wrong way, say so with the evidence (a run, the
