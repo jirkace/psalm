@@ -4121,6 +4121,24 @@ final class AssignmentAnalyzer
                 $assign_var,
             );
 
+            // a property of an object shape that is unset may be the one written
+            $lhs_var_id = ExpressionIdentifier::getExtendedVarId(
+                $assign_var->var,
+                $statements_analyzer->getFQCLN(),
+                $statements_analyzer,
+            );
+
+            if ($lhs_var_id !== null && isset($context->vars_in_scope[$lhs_var_id])) {
+                $context->vars_in_scope[$lhs_var_id] = CallAnalyzer::addPossiblyWrittenTypeToUnsetShapeProperties(
+                    $codebase,
+                    $context->vars_in_scope[$lhs_var_id],
+                    $possible_prop_names === []
+                        ? null
+                        : array_map(static fn(array $name): string => $name[0], $possible_prop_names),
+                    $assign_value_type,
+                );
+            }
+
             if ($possible_prop_names !== []) {
                 InstancePropertyAssignmentAnalyzer::analyzeUnderPossibleNames(
                     $statements_analyzer,

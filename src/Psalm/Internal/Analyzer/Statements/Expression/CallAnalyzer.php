@@ -384,6 +384,16 @@ abstract class CallAnalyzer
                 if ($arg_var_id !== null) {
                     // the callee may unset a property of the object: what isset() or property_exists() found of it
                     $context->forgetFoundProperty($arg_var_id . '->{}');
+
+                    // and set one that is unset
+                    if (isset($context->vars_in_scope[$arg_var_id])) {
+                        $context->vars_in_scope[$arg_var_id] = self::addPossiblyWrittenTypeToUnsetShapeProperties(
+                            $statements_analyzer->codebase,
+                            $context->vars_in_scope[$arg_var_id],
+                            null,
+                            Type::getMixed(),
+                        );
+                    }
                 }
             }
         }
@@ -541,6 +551,16 @@ abstract class CallAnalyzer
                     // closure can reach `$this`, which says nothing of what it does to it
                     if ($var_name !== 'this') {
                         $context->forgetFoundProperty('$' . $var_name . '->{}');
+
+                        if (isset($context->vars_in_scope['$' . $var_name])) {
+                            $context->vars_in_scope['$' . $var_name] =
+                                self::addPossiblyWrittenTypeToUnsetShapeProperties(
+                                    $statements_analyzer->codebase,
+                                    $context->vars_in_scope['$' . $var_name],
+                                    null,
+                                    Type::getMixed(),
+                                );
+                        }
                     }
                 }
             }
@@ -735,6 +755,82 @@ abstract class CallAnalyzer
         }
 
         return $changed ? $object_type->setTypes($atomic_types) : $object_type;
+    }
+
+    /**
+     * The type after a write the analysis can't attribute to one property (`$o->{$name} = ...`, a call that may write
+     * the properties of the object): each property of its object shapes that may be unset may now hold the type
+     * written, or still be unset
+     *
+     * @param list<string>|null $names the properties the write may set, null if any
+     * @psalm-capabilities read-props|write-this-props
+     */
+    public static function addPossiblyWrittenTypeToUnsetShapeProperties(
+        Codebase $codebase,
+        Union $object_type,
+        ?array $names,
+        Union $written_type,
+    ): Union {
+        $atomic_types = [];
+        $changed = false;
+
+        foreach ($object_type->getAtomicTypes() as $atomic) {
+            if ($atomic instanceof TObjectWithProperties) {
+                $properties = self::addPossiblyWrittenType($codebase, $atomic->properties, $names, $written_type);
+
+                if ($properties !== $atomic->properties) {
+                    $atomic = $atomic->setProperties($properties);
+                    $changed = true;
+                }
+            } elseif ($atomic instanceof TNamedObject && $atomic->extra_types !== []) {
+                $extra_types = $atomic->extra_types;
+
+                foreach ($extra_types as $key => $extra_type) {
+                    if ($extra_type instanceof TObjectWithProperties) {
+                        $properties = self::addPossiblyWrittenType(
+                            $codebase,
+                            $extra_type->properties,
+                            $names,
+                            $written_type,
+                        );
+
+                        if ($properties !== $extra_type->properties) {
+                            $extra_types[$key] = $extra_type->setProperties($properties);
+                            $changed = true;
+                        }
+                    }
+                }
+
+                $atomic = $atomic->setIntersectionTypes($extra_types);
+            }
+
+            $atomic_types[] = $atomic;
+        }
+
+        return $changed ? $object_type->setTypes($atomic_types) : $object_type;
+    }
+
+    /**
+     * @param array<array-key, Union> $properties
+     * @param list<string>|null $names
+     * @return array<array-key, Union>
+     * @psalm-capabilities read-props|write-this-props
+     */
+    private static function addPossiblyWrittenType(
+        Codebase $codebase,
+        array $properties,
+        ?array $names,
+        Union $written_type,
+    ): array {
+        foreach ($properties as $name => $property_type) {
+            if (self::mayBeUnset($property_type) && ($names === null || in_array((string) $name, $names, true))) {
+                $properties[$name] = ($property_type->isNever()
+                    ? $written_type
+                    : Type::combineUnionTypes($property_type, $written_type, $codebase))->setPossiblyUndefined(true);
+            }
+        }
+
+        return $properties;
     }
 
     /**

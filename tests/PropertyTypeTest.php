@@ -12698,6 +12698,63 @@ final class PropertyTypeTest extends TestCase
                 'assertions' => [],
                 'ignored_issues' => ['UndefinedPropertyFetch'],
             ],
+            'objectShapeOfAPropertyAnInterfaceMethodMayWriteAfterItsUnsetMayHoldAnyValue' => [
+                'code' => '<?php
+                    interface Filler {
+                        public function fill(object $o): void;
+                    }
+
+                    /** @param object{a: int, b: string} $o */
+                    function f(object $o, Filler $filler, object $other): void {
+                        unset($o->a);
+                        /** @psalm-check-type-exact $o = object{a?: never, b: string} */
+                        $filler->fill($other);
+                        $filler->fill($o);
+                        /** @psalm-check-type-exact $o = object{a?: mixed, b: string} */
+                    }',
+                'assertions' => [],
+            ],
+            'objectShapeOfAPropertyWrittenUnderAVariableNameAfterItsUnsetMayHoldTheWrittenType' => [
+                'code' => '<?php
+                    /** @param object{a: int, b: string} $o */
+                    function f(object $o, string $name): void {
+                        unset($o->a);
+                        $o->{$name} = 42;
+                        /** @psalm-check-type-exact $o = object{a?: 42, b: string} */
+                    }
+
+                    /** @param object{a: int, b: string} $o */
+                    function g(object $o, bool $c): void {
+                        unset($o->a);
+                        $o->{$c ? "b" : "c"} = 42;
+                        /** @psalm-check-type-exact $o = object{a?: never, b: string} */
+                    }',
+                'assertions' => [],
+                'ignored_issues' => ['UndefinedMagicPropertyAssignment', 'UndefinedPropertyAssignment'],
+            ],
+            'objectShapeOfAPropertyWrittenThroughAnAliasAfterItsUnsetMayHoldTheWrittenType' => [
+                'code' => '<?php
+                    final class Box {
+                        public int $a = 1;
+                    }
+
+                    /** @param object{a: int, b: string} $o */
+                    function f(object $o): void {
+                        $alias = $o;
+                        unset($o->a);
+                        $alias->a = 5;
+                        /** @psalm-check-type-exact $o = object{a?: 5, b: string} */
+                    }
+
+                    /** @param object{a: int, b: string} $o */
+                    function g(object $o): void {
+                        unset($o->a);
+                        $box = new Box();
+                        $box->a = 5;
+                        /** @psalm-check-type-exact $o = object{a?: never, b: string} */
+                    }',
+                'assertions' => [],
+            ],
             'objectShapeOfAPropertyWrittenAfterAConditionalUnsetHoldsTheWrittenType' => [
                 'code' => '<?php
                     /** @param object{a: int, b: string} $o */

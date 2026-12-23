@@ -160,6 +160,14 @@ final class InstancePropertyAssignmentAnalyzer
                     $prop_name,
                     $context->vars_in_scope[$assigned_var_id] ?? $assignment_value_type,
                 );
+
+                self::addAssignedTypeToUnsetPropertiesOfPossibleAliases(
+                    $statements_analyzer,
+                    $context,
+                    $lhs_var_id,
+                    $prop_name,
+                    $context->vars_in_scope[$assigned_var_id] ?? $assignment_value_type,
+                );
             }
 
             self::addAssignedTypeToPossibleAliases(
@@ -895,6 +903,51 @@ final class InstancePropertyAssignmentAnalyzer
     }
 
     /**
+     * Another variable that may hold the object written (`$alias = $o`) may now have the property its object shape
+     * records as unset
+     */
+    private static function addAssignedTypeToUnsetPropertiesOfPossibleAliases(
+        StatementsAnalyzer $statements_analyzer,
+        Context $context,
+        string $object_id,
+        string $prop_name,
+        Union $assigned_type,
+    ): void {
+        $codebase = $statements_analyzer->codebase;
+
+        foreach ($context->vars_in_scope as $var_id => $var_type) {
+            if ($var_id === $object_id || !$var_type->hasObjectType()) {
+                continue;
+            }
+
+            $new_type = CallAnalyzer::addPossiblyWrittenTypeToUnsetShapeProperties(
+                $codebase,
+                $var_type,
+                [$prop_name],
+                $assigned_type,
+            );
+
+            // the property unset there may hold anything in the other variable
+            if ($new_type !== $var_type
+                && self::mayBeTheSameObject(
+                    $statements_analyzer,
+                    $context,
+                    $var_id,
+                    $object_id,
+                    CallAnalyzer::addPossiblyWrittenTypeToUnsetShapeProperties(
+                        $codebase,
+                        $var_type,
+                        [$prop_name],
+                        Type::getMixed(),
+                    ),
+                )
+            ) {
+                $context->vars_in_scope[$var_id] = $new_type;
+            }
+        }
+    }
+
+    /**
      * The properties in scope or in a clause, or with something under them there, that may be the one written, of
      * another variable that may hold the same object
      *
@@ -970,8 +1023,9 @@ final class InstancePropertyAssignmentAnalyzer
         Context $context,
         string $first_id,
         string $second_id,
+        ?Union $first_type = null,
     ): bool {
-        $first_type = $context->vars_in_scope[$first_id] ?? null;
+        $first_type ??= $context->vars_in_scope[$first_id] ?? null;
         $second_type = $context->vars_in_scope[$second_id] ?? null;
 
         if ($first_type !== null
