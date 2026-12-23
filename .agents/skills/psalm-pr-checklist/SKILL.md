@@ -123,6 +123,14 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 - **A change to how a common type is represented reaches `TypeCombiner`:** making native `Stringable`
   generic (`Stringable[impure]`) stopped it from absorbing subtypes, and `UriLike|Stringable|string`
   stayed wide across the Laravel corpus (#16667). Probe `A|SubOfA` in both orders.
+- **A narrowed type keeps its link to the template it stands for:** narrowing `key-of<properties-of<T>>` by
+  `=== 'id'` to a bare `'id'` made passing or returning it as `key-of<properties-of<T>>` an `InvalidArgument`,
+  inside the `if` and after it (#18179, orklah). Test pass and return inside the branch, pass after it, and
+  both branch orders (`=== x` / `!== x … else`): the combiner keeps the last atomic of a key, so a narrowed
+  one may win unless the narrowings are joined.
+- **Psalm doesn't narrow `instanceof $type` with a dynamic class:** `$existing instanceof $type` left
+  `$existing` as `Atomic|null` and self-analysis reported `UndefinedPropertyFetch` (#18179). Spell out the
+  pairs (`($a instanceof X && $b instanceof X) || (...)`).
 - **A second syntax for the same write gives the plain write's result:** assert the alternative form and
   the plain form side by side in one case. A write through a reference under a nullable item kept the
   item's keys as required where `$a['x']['y'] = 5` gives `z?:` (#17237).
@@ -230,6 +238,9 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 - **After merging master, read `git diff origin/master -- src tests`:** a line both sides added is
   now there twice (#13123, #14628), a test is gone (#13005, #14453), a method is duplicated
   (#13293), a `@psalm-suppress` became unused (#14319).
+  Keeping both sides of a provider conflict also duplicates an entry identical on both sides that git
+  put in both halves (#18159: `negatedConditionalReturnType` twice; `php -l` passes, PHP keeps the
+  last). `keepboth.py` reports `DUPLICATE`; by hand: `grep -oE "^            '[^']+' => \[" f | sort | uniq -d`.
 - Title and description match the final diff; the title becomes the merge commit message. Re-check
   the Before block on fresh master (#13748, #14628).
   Master may have fixed exactly the example while the PR's test still fails there for other lines:
@@ -271,6 +282,19 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
 - **A Bugbot finding handled in another issue or PR gets a reply in its thread** (user rule
   2026-12-21, #17879): as soon as the other issue/PR exists, reply with its link, why it isn't fixed
   in this PR and the evidence (e.g. master's direct calls behave the same). Don't resolve the thread.
+- **orklah rebases my branches himself** (force push, #18153, #18159): before editing, fetch the fork
+  branch; if it diverged from the local one, `git range-diff <old base>..HEAD <new base>..FETCH_HEAD`, and
+  when every patch is `=`, `git reset --keep FETCH_HEAD`. Never push the old history over his.
+- **A perf "regressed" is read per stage** (`<project>.profile.json`, `stages[]` wall and
+  `php_peak_bytes`, `taint.resolver_rounds`): for #17709 the whole +7.5 % of drupal memory was the taint
+  stage (130 → 146 resolver rounds). Then bisect by reverting one group of the PR's `src` files at a
+  time (`git diff base HEAD -- <files> > p; git apply -R p`, run, `git apply p`) on the CI corpus
+  (`corpora/drupal-ci` = the ref CI uses; `corpora/drupal` is older and showed no difference).
+- **A perf report's `Taint −N` is not lost detections by itself:** compare the sink sets
+  `(type, file, line)` of `<project>.issues.json` in `base/` and `head/` of the run's artifacts. On #17709
+  symfony's −72 were other routes to the same 563 sinks, none lost.
+- **Read my own PR comments before investigating a red check:** on #17709 I bisected the perf cost a
+  second time, with the same result as my comment of two days before.
 - **Every comment of orklah or Bugbot is examined, not just followed: is it the right way?** Check the
   suggestion against a probe, against master's tests and against the size of the diff it asks for, and
   look at the series of rounds as a whole. If it leads the wrong way, say so with the evidence (a run, the
