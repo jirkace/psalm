@@ -5261,6 +5261,75 @@ final class AssertAnnotationTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.0',
             ],
+            'assertIfTrueOnAMethodCallGivenANegativeLiteral' => [
+                'code' => '<?php
+                    final class Bag {
+                        /** @param array<int, int|string> $items */
+                        public function __construct(private array $items) {}
+
+                        /** @psalm-capabilities read-props */
+                        public function get(int $i): int|string|null {
+                            return $this->items[$i] ?? null;
+                        }
+
+                        /**
+                         * @psalm-capabilities read-props
+                         * @psalm-assert-if-true int $this->get(-1)
+                         */
+                        public function hasLast(): bool {
+                            return is_int($this->get(-1));
+                        }
+                    }
+
+                    $b = new Bag([-1 => 5]);
+                    $last = $b->hasLast() ? $b->get(-1) : 0;
+                    $first = $b->hasLast() ? $b->get(1) : 0;',
+                'assertions' => [
+                    '$last===' => 'int',
+                    '$first===' => 'int|null|string',
+                ],
+                'ignored_issues' => [],
+                'php_version' => '8.0',
+            ],
+            'assertIfTrueOnAPropertyOfAMethodCallGivenAParameter' => [
+                'code' => '<?php
+                    final class Item {
+                        public ?string $name = null;
+                    }
+
+                    final class Items {
+                        /** @param array<string, Item> $items */
+                        public function __construct(private array $items) {}
+
+                        /** @psalm-capabilities read-props */
+                        public function item(string $key): Item {
+                            return $this->items[$key] ?? new Item();
+                        }
+
+                        /**
+                         * @psalm-capabilities read-props
+                         * @psalm-assert-if-true string $this->item($key)->name
+                         */
+                        public function hasName(string $key): bool {
+                            return $this->item($key)->name !== null;
+                        }
+                    }
+
+                    function getKey(): string {
+                        return "a";
+                    }
+
+                    $items = new Items(["a" => new Item()]);
+                    $key = getKey();
+                    $name = $items->hasName($key) ? $items->item($key)->name : "none";
+                    $other = $items->hasName($key) ? $items->item("b")->name : "none";',
+                'assertions' => [
+                    '$name===' => 'string',
+                    '$other===' => 'null|string',
+                ],
+                'ignored_issues' => [],
+                'php_version' => '8.0',
+            ],
             'assertIfTrueOnAMethodCallGivenParametersWrittenWithSpaces' => [
                 'code' => '<?php
                     final class Store {
@@ -10622,6 +10691,30 @@ final class AssertAnnotationTest extends TestCase
                         }
                     }',
                 'error_message' => 'InvalidDocblock - src' . DIRECTORY_SEPARATOR . 'somefile.php:12:25 - Assertion on $this->get($language) needs each argument to be a parameter or a literal',
+            ],
+            'assertOnAPropertyOfAMethodCallGivenAnExpressionIsReported' => [
+                'code' => '<?php
+                    final class Item {
+                        public ?string $name = null;
+                    }
+
+                    final class Items {
+                        /** @psalm-capabilities read-props */
+                        public function item(string $key): Item {
+                            return new Item();
+                        }
+
+                        /**
+                         * @psalm-capabilities read-props
+                         * @psalm-assert-if-true string $this->item($key . "x")->name
+                         */
+                        public function hasName(string $key): bool {
+                            return $this->item($key . "x")->name !== null;
+                        }
+                    }',
+                'error_message' => 'InvalidDocblock - src' . DIRECTORY_SEPARATOR . 'somefile.php:16:25 - Assertion on $this->item($key . "x")->name needs each argument to be a parameter or a literal',
+                'error_levels' => [],
+                'php_version' => '8.0',
             ],
             'assertIfTrueOnAMethodCallOnAParameterOfAMethodIsReported' => [
                 'code' => '<?php

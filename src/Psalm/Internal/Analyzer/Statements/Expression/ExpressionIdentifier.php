@@ -868,6 +868,13 @@ final class ExpressionIdentifier
             return var_export($value->value, true);
         }
 
+        if ($value instanceof PhpParser\Node\Expr\UnaryMinus
+            && ($value->expr instanceof PhpParser\Node\Scalar\Int_
+                || $value->expr instanceof PhpParser\Node\Scalar\Float_)
+        ) {
+            return var_export(-$value->expr->value, true);
+        }
+
         if ($value instanceof PhpParser\Node\Expr\ConstFetch
             && in_array(strtolower($value->name->toString()), ['true', 'false', 'null'], true)
         ) {

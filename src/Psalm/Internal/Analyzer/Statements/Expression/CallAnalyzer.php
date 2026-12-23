@@ -117,6 +117,7 @@ use function is_int;
 use function is_string;
 use function preg_match;
 use function preg_replace;
+use function preg_replace_callback;
 use function spl_object_id;
 use function str_contains;
 use function str_ends_with;
@@ -2481,33 +2482,43 @@ abstract class CallAnalyzer
     ): ?Possibilities {
         $var_id = $assertion->var_id;
 
-        if (!is_string($var_id) || !str_contains($var_id, '#') || !str_ends_with($var_id, ')')) {
+        if (!is_string($var_id) || !str_contains($var_id, '#') || !str_contains($var_id, '(')) {
             return $assertion;
         }
 
-        $call_start = (int) strrpos($var_id, '(');
-        $arguments = [];
+        $valid = true;
 
-        // the arguments of the call are literals without a comma or parameter offsets
-        foreach (explode(', ', substr($var_id, $call_start + 1, -1)) as $argument) {
-            if (str_starts_with($argument, '#')) {
-                $arg = $args[(int) substr($argument, 1)] ?? null;
-                $argument = $arg === null || $arg->unpack || $arg->name !== null
-                    ? null
-                    : ExpressionIdentifier::getRememberedMethodCallArgumentId($arg->value, $context, $codebase);
+        // the arguments of each call are literals without a comma or parentheses, or parameter offsets
+        $var_id = preg_replace_callback(
+            '/\(([^()]*)\)/',
+            static function (array $matches) use ($args, $context, $codebase, &$valid): string {
+                $arguments = [];
 
-                if ($argument === null) {
-                    return null;
+                $written_arguments = $matches[1] ?? '';
+
+                foreach ($written_arguments === '' ? [] : explode(', ', $written_arguments) as $argument) {
+                    if (str_starts_with($argument, '#')) {
+                        $arg = $args[(int) substr($argument, 1)] ?? null;
+                        $argument = $arg === null || $arg->unpack || $arg->name !== null
+                            ? null
+                            : ExpressionIdentifier::getRememberedMethodCallArgumentId($arg->value, $context, $codebase);
+
+                        if ($argument === null) {
+                            $valid = false;
+
+                            return '';
+                        }
+                    }
+
+                    $arguments[] = $argument;
                 }
-            }
 
-            $arguments[] = $argument;
-        }
-
-        return new Possibilities(
-            substr($var_id, 0, $call_start) . '(' . implode(', ', $arguments) . ')',
-            $assertion->rule,
+                return '(' . implode(', ', $arguments) . ')';
+            },
+            $var_id,
         );
+
+        return $valid && $var_id !== null ? new Possibilities($var_id, $assertion->rule) : null;
     }
 
     /**

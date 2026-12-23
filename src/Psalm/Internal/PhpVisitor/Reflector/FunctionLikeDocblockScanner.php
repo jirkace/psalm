@@ -93,12 +93,12 @@ use function ltrim;
 use function preg_match;
 use function preg_quote;
 use function preg_replace;
+use function preg_replace_callback;
 use function str_contains;
 use function str_ends_with;
 use function str_replace;
 use function str_starts_with;
 use function strlen;
-use function strrpos;
 use function strtolower;
 use function substr;
 use function substr_replace;
@@ -2003,10 +2003,7 @@ final class FunctionLikeDocblockScanner
 
         foreach ($docblock_assertions as $assertion) {
             // only a call on `$this` given arguments is supported: another one is reported where it is applied
-            if (str_ends_with($assertion['param_name'], ')')
-                && !str_ends_with($assertion['param_name'], '()')
-                && preg_match('/^\$?this->/', $assertion['param_name']) === 1
-            ) {
+            if (preg_match('/^\$?this->.*\([^()]*[^()\s][^()]*\)/', $assertion['param_name']) === 1) {
                 $call_target = self::getCallTargetWithArgumentOffsets($storage, $location, $assertion['param_name']);
 
                 if ($call_target === null) {
@@ -2074,8 +2071,8 @@ final class FunctionLikeDocblockScanner
     }
 
     /**
-     * The target `$this->get($key, 'a')` of an assertion on what a method returns for some arguments, with `#<offset>`
-     * in place of each parameter among them, so a call can put its arguments there
+     * The target `$this->get($key, 'a')` or `$this->item($key)->name` of an assertion on what methods return for some
+     * arguments, with `#<offset>` in place of each parameter among them, so a call can put its arguments there
      * ({@see CallAnalyzer::getAssertionWithArguments()}), and each literal written as the id of a call writes it
      */
     private static function getCallTargetWithArgumentOffsets(
@@ -2083,17 +2080,52 @@ final class FunctionLikeDocblockScanner
         CodeLocation $location,
         string $target,
     ): ?string {
-        $call_start = (int) strrpos($target, '(');
+        $valid = true;
+
+        $target_with_offsets = preg_replace_callback(
+            '/\(([^()]*)\)/',
+            static function (array $matches) use ($storage, &$valid): string {
+                $written_arguments = $matches[1] ?? '';
+                $arguments = trim($written_arguments) === ''
+                    ? null
+                    : self::getCallArgumentIds($storage, $written_arguments);
+                $valid = $valid && ($arguments !== null || trim($written_arguments) === '');
+
+                return '(' . ($arguments ?? '') . ')';
+            },
+            $target,
+        );
+
+        if (!$valid || $target_with_offsets === null) {
+            $storage->docblock_issues[] = new InvalidDocblock(
+                'Assertion on $' . $target . ' needs each argument to be a parameter or a literal',
+                $location,
+            );
+
+            return null;
+        }
+
+        return $target_with_offsets;
+    }
+
+    /**
+     * The arguments written in the parentheses of a call of an assertion target, as the id of a call writes them, or
+     * null when one is neither a parameter nor a literal
+     *
+     * @psalm-pure
+     */
+    private static function getCallArgumentIds(FunctionLikeStorage $storage, string $written_arguments): ?string
+    {
         $arguments = [];
 
-        foreach (explode(',', substr($target, $call_start + 1, -1)) as $argument) {
+        foreach (explode(',', $written_arguments) as $argument) {
             $argument = trim($argument);
 
             if (preg_match('/^\$(\w+)$/', $argument, $matches) === 1
                 && ($offset = $storage->getParamOffset($matches[1])) !== null
             ) {
                 $arguments[] = '#' . $offset;
-            } elseif (preg_match('/^\d+$/', $argument) === 1) {
+            } elseif (preg_match('/^-?\d+$/', $argument) === 1) {
                 $arguments[] = (string) (int) $argument;
             } elseif (preg_match('/^([\'"])(.*)\1$/s', $argument, $matches) === 1
                 && ($string_id = ExpressionIdentifier::getMethodCallStringArgumentId($matches[2])) !== null
@@ -2102,16 +2134,11 @@ final class FunctionLikeDocblockScanner
             } elseif (in_array(strtolower($argument), ['true', 'false', 'null'], true)) {
                 $arguments[] = strtolower($argument);
             } else {
-                $storage->docblock_issues[] = new InvalidDocblock(
-                    'Assertion on $' . $target . ' needs each argument to be a parameter or a literal',
-                    $location,
-                );
-
                 return null;
             }
         }
 
-        return substr($target, 0, $call_start) . '(' . implode(', ', $arguments) . ')';
+        return implode(', ', $arguments);
     }
 
     /**
