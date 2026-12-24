@@ -200,6 +200,20 @@ test or a probe. Longer case notes: skill `routine-pr-comments`, section 5.
   `PropertyMap.php` is generated from `ManualPropertyMap.php` (#14341).
 - Code that runs per changed variable per variable in scope needs a cheap early exit and no array
   copies (#13344 made a release 2.3 % slower).
+- A type recorded after a write must stay true for objects that aren't new: recording `$p->a = 1`
+  on a `stdClass` parameter as `object{a:1}&stdClass` made `get_object_vars($p)` exact (#18308,
+  `callGivenAnObjectIsNotRemembered`). `Union::$reference_free` tells a `new` object from a
+  parameter or a returned one. Grep the tests for every reader of the type you change
+  (`get_object_vars`, `property_exists`, `foreach` over an object, casts), not only the issue names.
+- Flags of a `Union` (`has_mutations`, `reference_free`, …) don't survive reconciliation: a
+  memoized `$o->m()` narrowed by `if` has `has_mutations` back to `true`. Decide from the receiver's
+  type, not from such a flag (#18311).
+- `Context::forgetMethodResultsDependingOn()` runs for every assignment, a plain `$x = …` included:
+  anything added there must check that the written id has `->` (#18311 first wiped memoized results
+  on each local assignment and selfan lost a narrowing in `ConcatAnalyzer`).
+- A project class named like a builtin one (`Normalizer` without intl) must not get call-map data:
+  each `InternalCallMapHandler::inCallMap()` use for a method needs `!$class_storage->user_defined`
+  (#18312).
 - The diff holds only the fix: no leftover hunks of abandoned attempts (#13745), unrelated
   refactors (#13005, #13355) or tests of other bugs (#13362). A new public method outside
   `Internal` becomes plugin API: mark it `@internal` or move it (#13344, #14352).
