@@ -430,6 +430,14 @@ Defaults to `true`.
 ```
 When `true`, Psalm will emit issues when using literal keys on unshaped arrays (useful to enforce usage of shaped arrays). Defaults to `false`.
 
+#### reportExperimentalUsage
+```xml
+<psalm
+  reportExperimentalUsage="[bool]"
+>
+```
+When `true`, Psalm reports the use of classes, methods, functions, properties and constants marked `@experimental` (`ExperimentalClass`, `ExperimentalMethod`, …), except inside the class declaring them and inside code that is itself `@experimental`. Defaults to `false`.
+
 #### allFunctionsGlobal
 ```xml
 <psalm

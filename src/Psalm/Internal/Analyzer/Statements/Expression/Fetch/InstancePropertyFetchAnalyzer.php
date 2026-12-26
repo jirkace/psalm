@@ -974,6 +974,7 @@ final class InstancePropertyFetchAnalyzer
                 $stmt,
                 $prop_name,
                 $declaring_class_storage,
+                $context,
             );
 
             PropertyAccessAnalyzer::checkDeclaredProperty(

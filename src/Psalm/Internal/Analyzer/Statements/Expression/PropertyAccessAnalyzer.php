@@ -13,6 +13,7 @@ use Psalm\Context;
 use Psalm\FileManipulation;
 use Psalm\Internal\Analyzer\ClassAnalyzer;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\Analyzer\ExperimentalCodeUse;
 use Psalm\Internal\Analyzer\NamespaceAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\Codebase\MixinLookup;
@@ -22,6 +23,7 @@ use Psalm\Internal\FileManipulation\FileManipulationBuffer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\Issue\DeprecatedProperty;
+use Psalm\Issue\ExperimentalProperty;
 use Psalm\Issue\InternalClass;
 use Psalm\Issue\InternalProperty;
 use Psalm\Issue\UndefinedClass;
@@ -463,15 +465,29 @@ final class PropertyAccessAnalyzer
     }
 
     /**
-     * Reports a deprecated property by its declaring class, whichever class it is reached through
+     * Reports a deprecated or experimental property by its declaring class, whichever class it is reached through
      */
     public static function checkDeprecation(
         StatementsAnalyzer $statements_analyzer,
         PropertyFetch|StaticPropertyFetch $stmt,
         string $prop_name,
         ClassLikeStorage $declaring_class_storage,
+        Context $context,
     ): void {
         $declaring_property_id = $declaring_class_storage->name . '::$' . $prop_name;
+
+        if (($declaring_class_storage->properties[$prop_name] ?? null)?->experimental === true
+            && ExperimentalCodeUse::isReported($statements_analyzer, $context->self, $declaring_class_storage->name)
+        ) {
+            IssueBuffer::maybeAdd(
+                new ExperimentalProperty(
+                    $declaring_property_id . ' is marked experimental',
+                    new CodeLocation($statements_analyzer, $stmt),
+                    $declaring_property_id,
+                ),
+                $statements_analyzer->getSuppressedIssues(),
+            );
+        }
 
         if (isset($declaring_class_storage->properties[$prop_name])
             && $declaring_class_storage->properties[$prop_name]->deprecated

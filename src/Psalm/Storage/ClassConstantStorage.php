@@ -73,6 +73,7 @@ final class ClassConstantStorage implements HasAttributesInterface
          * @var list<array{string, string}>
          */
         public readonly array $value_constants = [],
+        public readonly bool $experimental = false,
     ) {
     }
 
@@ -98,6 +99,7 @@ final class ClassConstantStorage implements HasAttributesInterface
             $this->signature_type,
             $taints,
             $this->value_constants,
+            $this->experimental,
         );
     }
 

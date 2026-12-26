@@ -715,6 +715,7 @@ final class ClassLikeNodeScanner
             }
 
             $storage->deprecated = $docblock_info->deprecated || $storage->deprecated;
+            $storage->experimental = $docblock_info->experimental;
             $storage->named_arguments = $docblock_info->named_arguments ?? $storage->named_arguments;
 
             if (count($docblock_info->psalm_internal) !== 0) {
@@ -1818,6 +1819,7 @@ final class ClassLikeNodeScanner
         $comment = $stmt->getDocComment();
         $var_comment = null;
         $deprecated = false;
+        $experimental = false;
         $description = null;
         $since_php_version_id = null;
         $taint_source_types = 0;
@@ -1831,6 +1833,8 @@ final class ClassLikeNodeScanner
             if (isset($comments->tags['deprecated'])) {
                 $deprecated = true;
             }
+
+            $experimental = isset($comments->tags['experimental']);
 
             $since_php_version_id = $comments->parseSincePhpVersionId($this->file_path);
 
@@ -1974,6 +1978,7 @@ final class ClassLikeNodeScanner
                 $signature_type,
                 $taint_source_types,
                 $this->getValueConstants($const->value, $fq_classlike_name, $storage->parent_class),
+                $experimental,
             );
 
             // a docblock type is declared too: an override is checked against it
@@ -2143,6 +2148,7 @@ final class ClassLikeNodeScanner
 
         if (!isset($storage->enum_cases[$stmt->name->name])) {
             $deprecated = false;
+            $experimental = false;
             $taint_source_types = 0;
 
             $attrs = $this->getAttributes($stmt->attrGroups, $storage);
@@ -2167,6 +2173,8 @@ final class ClassLikeNodeScanner
                     $deprecated = true;
                 }
 
+                $experimental = isset($comments->tags['experimental']);
+
                 $taint_source_types = $this->getTaintSources($comments, $storage, $case_location, 'constant') ?? 0;
             }
             $storage->enum_cases[$stmt->name->name] = new EnumCaseStorage(
@@ -2176,6 +2184,7 @@ final class ClassLikeNodeScanner
                 $attrs,
                 $taint_source_types,
                 $non_literal_value_type,
+                $experimental,
             );
         } else {
             $this->file_storage->scan_issues[] = new DuplicateEnumCase(
@@ -2347,6 +2356,7 @@ final class ClassLikeNodeScanner
                 ? self::getLiteralDefaultId($property->default)
                 : null;
             $property_storage->deprecated = $var_comment ? $var_comment->deprecated : false;
+            $property_storage->experimental = $var_comment && $var_comment->experimental;
             $property_storage->since_php_version_id = $since_php_version_id;
             $property_storage->suppressed_issues = $suppressed_issues;
             $property_storage->internal = $var_comment ? $var_comment->psalm_internal : [];

@@ -333,6 +333,7 @@ final class StaticPropertyFetchAnalyzer
                 $stmt,
                 $prop_name,
                 $class_storage,
+                $context,
             );
 
             // null for a property only a plugin knows

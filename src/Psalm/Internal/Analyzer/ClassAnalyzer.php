@@ -53,6 +53,7 @@ use Psalm\Issue\DeprecatedProperty;
 use Psalm\Issue\DeprecatedTrait;
 use Psalm\Issue\DuplicateEnumCaseValue;
 use Psalm\Issue\DuplicateProperty;
+use Psalm\Issue\ExperimentalProperty;
 use Psalm\Issue\ExtensionRequirementViolation;
 use Psalm\Issue\ImmutableDependency;
 use Psalm\Issue\ImplementationRequirementViolation;
@@ -1532,6 +1533,31 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
             );
         }
 
+        if ($guide_property_storage->experimental
+            && !$guide_property_storage->is_abstract
+            && !$property_storage->experimental
+            && !$storage->experimental
+            && $appears_in_class
+            && $property_storage->location
+            && $storage->parent_class !== null
+            && $codebase->config->report_experimental_usage
+            && strtolower($guide_class_name) === strtolower(
+                $codebase->classlike_storage_provider->get($storage->parent_class)
+                    ->declaring_property_ids[$property_name] ?? '',
+            )
+        ) {
+            IssueBuffer::maybeAdd(
+                new ExperimentalProperty(
+                    'Property ' . $fq_class_name . '::$' . $property_name
+                        . ' overrides the experimental property '
+                        . $guide_class_name . '::$' . $property_name,
+                    $property_storage->location,
+                    $guide_class_name . '::$' . $property_name,
+                ),
+                $suppressed_issues,
+            );
+        }
+
         // a readonly property may implement an abstract (get-only hooked) one
         if ($property_storage->native_readonly !== $guide_property_storage->native_readonly
             && !$guide_property_storage->is_abstract
@@ -2893,6 +2919,19 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
                 );
             }
 
+            // the use of the trait is what makes it part of the class
+            if ($trait_storage->experimental
+                && ExperimentalCodeUse::isReported($previous_trait_analyzer ?? $this, $this->getFQCLN(), null)
+            ) {
+                IssueBuffer::maybeAdd(
+                    ExperimentalCodeUse::getClassIssue(
+                        $trait_storage,
+                        new CodeLocation($previous_trait_analyzer ?? $this, $trait_name),
+                    ),
+                    $use_suppressed_issues,
+                );
+            }
+
             self::checkInternalInheritance(
                 $trait_storage,
                 $fq_trait_name,
@@ -4116,6 +4155,15 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
                 );
             }
 
+            if ($interface_storage->experimental
+                && ExperimentalCodeUse::isReported($this, $fq_class_name, $interface_storage->name)
+            ) {
+                IssueBuffer::maybeAdd(
+                    ExperimentalCodeUse::getClassIssue($interface_storage, $code_location),
+                    $suppressed_issues,
+                );
+            }
+
             if ($fq_interface_name_lc === 'serializable'
                 && (!$codebase->methodExists($fq_class_name . '::__serialize')
                     || !$codebase->methodExists($fq_class_name . '::__unserialize'))
@@ -4341,6 +4389,15 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
                         $code_location,
                         $parent_fq_class_name,
                     ),
+                    $suppressed_issues,
+                );
+            }
+
+            if ($parent_class_storage->experimental
+                && ExperimentalCodeUse::isReported($this, $fq_class_name, $parent_class_storage->name)
+            ) {
+                IssueBuffer::maybeAdd(
+                    ExperimentalCodeUse::getClassIssue($parent_class_storage, $code_location),
                     $suppressed_issues,
                 );
             }

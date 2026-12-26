@@ -622,6 +622,7 @@ final class AtomicPropertyFetchAnalyzer
                 $stmt,
                 $prop_name,
                 $declaring_class_storage,
+                $context,
             );
 
             PropertyAccessAnalyzer::checkDeclaredProperty(

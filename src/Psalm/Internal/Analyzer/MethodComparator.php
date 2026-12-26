@@ -25,6 +25,7 @@ use Psalm\Internal\Type\TypeExpander;
 use Psalm\Internal\TypeVisitor\FunctionPurityTemplateReplacer;
 use Psalm\Issue\ConstructorSignatureMismatch;
 use Psalm\Issue\DeprecatedMethod;
+use Psalm\Issue\ExperimentalMethod;
 use Psalm\Issue\ImmutableDependency;
 use Psalm\Issue\ImplementedParamTypeMismatch;
 use Psalm\Issue\ImplementedReturnTypeMismatch;
@@ -149,6 +150,27 @@ final class MethodComparator
             IssueBuffer::maybeAdd(
                 new DeprecatedMethod(
                     'Method ' . $cased_implementer_method_id . ' overrides the deprecated method '
+                        . $cased_guide_method_id,
+                    $code_location,
+                    strtolower($cased_guide_method_id),
+                ),
+                $suppressed_issues + $implementer_class_storage->suppressed_issues,
+            );
+        }
+
+        if ($guide_method_storage->experimental
+            && !$guide_method_storage->abstract
+            && !$guide_classlike_storage->is_interface
+            && !$implementer_method_storage->experimental
+            && !$implementer_classlike_storage->experimental
+            && !$implementer_class_storage->experimental
+            && $guide_method_storage->cased_name !== '__construct'
+            && $codebase->config->report_experimental_usage
+            && self::isClosestOverriddenMethod($codebase, $implementer_called_class_name, $guide_method_storage)
+        ) {
+            IssueBuffer::maybeAdd(
+                new ExperimentalMethod(
+                    'Method ' . $cased_implementer_method_id . ' overrides the experimental method '
                         . $cased_guide_method_id,
                     $code_location,
                     strtolower($cased_guide_method_id),

@@ -2476,6 +2476,7 @@ final class InstancePropertyAssignmentAnalyzer
                 $stmt,
                 $prop_name,
                 $declaring_class_storage,
+                $context,
             );
 
             PropertyAccessAnalyzer::checkDeclaredProperty(
