@@ -515,10 +515,12 @@ final class ArrayAnalyzer
      */
     private static function castReadStringKeys(Union $key_type): ?Union
     {
+        $cast_type = self::castArrayKeyType($key_type);
         $atomic_types = [];
-        $changed = false;
+        // e.g. the keys of an iterable<'5', T> that is an array
+        $changed = $cast_type !== $key_type;
 
-        foreach (self::castArrayKeyType($key_type)->getAtomicTypes() as $atomic_type) {
+        foreach ($cast_type->getAtomicTypes() as $atomic_type) {
             if ($atomic_type instanceof TNumericString) {
                 // a numeric-string left by the cast is one PHP keeps, such as '1.5'
                 $atomic_types['int'] ??= new TInt($atomic_type->from_docblock);
@@ -543,9 +545,11 @@ final class ArrayAnalyzer
         }
 
         // an int contains every literal int
-        foreach ($atomic_types as $key => $atomic_type) {
-            if ($atomic_type instanceof TInt && $key !== 'int') {
-                unset($atomic_types[$key]);
+        if (isset($atomic_types['int'])) {
+            foreach ($atomic_types as $key => $atomic_type) {
+                if ($atomic_type instanceof TInt && $key !== 'int') {
+                    unset($atomic_types[$key]);
+                }
             }
         }
 

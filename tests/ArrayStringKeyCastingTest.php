@@ -126,6 +126,33 @@ final class ArrayStringKeyCastingTest extends TestCase
                     '$a===' => 'array-key',
                 ],
             ],
+            'keysOfAnIterableThatPhpCastsToInts' => [
+                'code' => <<<'PHP'
+                    <?php
+                    /**
+                     * @param iterable<decimal-int-string, int> $decimal
+                     * @param iterable<"5"|"a", int> $literal
+                     * @param iterable<string, int> $strings
+                     * @return list<mixed>
+                     */
+                    function keys(iterable $decimal, iterable $literal, iterable $strings): array {
+                        $keys = [];
+                        foreach ($decimal as $d => $_) {
+                            /** @psalm-check-type-exact $d = int */
+                            $keys[] = $d;
+                        }
+                        foreach ($literal as $l => $_) {
+                            /** @psalm-check-type-exact $l = 'a'|5 */
+                            $keys[] = $l;
+                        }
+                        foreach ($strings as $s => $_) {
+                            /** @psalm-check-type-exact $s = int|non-decimal-int-string */
+                            $keys[] = $s;
+                        }
+                        return $keys;
+                    }
+                    PHP,
+            ],
             'arrayWithStringKeysStillAcceptsAnArrayWithStringKeys' => [
                 'code' => <<<'PHP'
                     <?php
