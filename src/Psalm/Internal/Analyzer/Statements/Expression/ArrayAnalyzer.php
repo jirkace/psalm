@@ -487,15 +487,71 @@ final class ArrayAnalyzer
     }
 
     /**
-     * The type of a key read from an array: a string may be an int there, unless its type or an int beside it says so
+     * The type of a key read from an array: a string may be an int there, unless its type or an int beside it says so.
+     * With $cast_strings (reportUnsafeArrayStringKeyCasting), such a string is read as `int|non-decimal-int-string`.
      *
      * @psalm-pure
      */
-    public static function getReadKeyType(Union $key_type): Union
+    public static function getReadKeyType(Union $key_type, bool $cast_strings = false): Union
     {
+        if ($cast_strings) {
+            $cast_type = self::castReadStringKeys($key_type);
+
+            if ($cast_type !== null) {
+                return $cast_type;
+            }
+        }
+
         return !$key_type->from_array_key && self::mayHideIntKey($key_type)
             ? $key_type->setProperties(['from_array_key' => true])
             : $key_type;
+    }
+
+    /**
+     * The key type with each string that may be a decimal int string split into `int` and the strings PHP keeps, or
+     * null if it has none
+     *
+     * @psalm-pure
+     */
+    private static function castReadStringKeys(Union $key_type): ?Union
+    {
+        $atomic_types = [];
+        $changed = false;
+
+        foreach (self::castArrayKeyType($key_type)->getAtomicTypes() as $atomic_type) {
+            if ($atomic_type instanceof TNumericString) {
+                // a numeric-string left by the cast is one PHP keeps, such as '1.5'
+                $atomic_types['int'] ??= new TInt($atomic_type->from_docblock);
+                $changed = true;
+            } elseif ($atomic_type instanceof TString
+                && !$atomic_type instanceof TLiteralString
+                && !$atomic_type instanceof TNonDecimalIntString
+                && !$atomic_type instanceof TClassString
+                && !$atomic_type instanceof TTraitString
+                && !$atomic_type instanceof TCallableString
+            ) {
+                $atomic_types['int'] ??= new TInt($atomic_type->from_docblock);
+                $atomic_type = new TNonDecimalIntString($atomic_type->from_docblock);
+                $changed = true;
+            }
+
+            $atomic_types[$atomic_type->getKey()] ??= $atomic_type;
+        }
+
+        if (!$changed) {
+            return null;
+        }
+
+        // an int contains every literal int
+        foreach ($atomic_types as $key => $atomic_type) {
+            if ($atomic_type instanceof TInt && $key !== 'int') {
+                unset($atomic_types[$key]);
+            }
+        }
+
+        return $atomic_types === []
+            ? null
+            : $key_type->setTypes($atomic_types)->setProperties(['from_array_key' => false]);
     }
 
     /**
