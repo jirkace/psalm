@@ -220,6 +220,25 @@ final class DateTimeTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.3',
             ],
+            'literalDateAndIntervalStringsTheConstructorsCanParse' => [
+                'code' => '<?php
+                    final class Local extends DateTimeImmutable {
+                        public function __construct(string $datetime) {
+                            parent::__construct("@" . strtotime($datetime));
+                        }
+                    }
+
+                    function f(bool $b, string $s): void {
+                        $a = new DateTime("2024-01-01 10:00", new DateTimeZone("UTC"));
+                        $c = new DateTimeImmutable($b ? "now" : "tomorrow");
+                        $d = new DateTimeImmutable();
+                        $e = new DateTimeImmutable($s);
+                        $g = new DateInterval("P1D");
+                        $h = new Local("garbage");
+                    }',
+                'assertions' => [],
+                'ignored_issues' => ['UnusedVariable'],
+            ],
             'modifyWithValidConstant' => [
                 'code' => '<?php
                     /**
@@ -636,6 +655,45 @@ final class DateTimeTest extends TestCase
                 'error_message' => 'NoValue',
                 'error_levels' => [],
                 'php_version' => '8.3',
+            ],
+            'dateTimeImmutableOfALiteralItCannotParse' => [
+                'code' => '<?php
+                    function f(): DateTimeImmutable {
+                        return new DateTimeImmutable("not a date");
+                    }',
+                'error_message' => 'Argument 1 of DateTimeImmutable::__construct throws for \'not a date',
+            ],
+            'dateIntervalOfALiteralItCannotParse' => [
+                'code' => '<?php
+                    function f(): DateInterval {
+                        return new DateInterval("1D");
+                    }',
+                'error_message' => 'Argument 1 of DateInterval::__construct throws for \'1D',
+            ],
+            'namedArgumentOfADateTimeThatItCannotParse' => [
+                'code' => '<?php
+                    function f(): DateTime {
+                        return new DateTime(timezone: null, datetime: "tomorrow-ish");
+                    }',
+                'error_message' => 'Argument 1 of DateTime::__construct throws for \'tomorrow-ish',
+                'error_levels' => [],
+                'php_version' => '8.0',
+            ],
+            'literalThatASubclassInheritingTheConstructorCannotParse' => [
+                'code' => '<?php
+                    final class Day extends DateTimeImmutable {}
+
+                    function f(): Day {
+                        return new Day("garbage");
+                    }',
+                'error_message' => 'InvalidArgument',
+            ],
+            'oneOfTheLiteralsADateTimeCannotParse' => [
+                'code' => '<?php
+                    function f(bool $b): DateTime {
+                        return new DateTime($b ? "now" : "garbage");
+                    }',
+                'error_message' => 'PossiblyInvalidArgument',
             ],
         ];
     }

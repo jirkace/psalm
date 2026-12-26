@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Psalm\Internal\Analyzer\Statements\Expression\Call;
 
+use DateInterval;
+use DateTimeImmutable;
+use Exception;
 use PhpParser;
 use Psalm\CodeLocation;
 use Psalm\Codebase;
@@ -49,9 +52,11 @@ use Psalm\Issue\ImpureMethodCall;
 use Psalm\Issue\InterfaceInstantiation;
 use Psalm\Issue\InternalClass;
 use Psalm\Issue\InternalMethod;
+use Psalm\Issue\InvalidArgument;
 use Psalm\Issue\InvalidStringClass;
 use Psalm\Issue\MixedMethodCall;
 use Psalm\Issue\ParseError;
+use Psalm\Issue\PossiblyInvalidArgument;
 use Psalm\Issue\TooManyArguments;
 use Psalm\Issue\UndefinedClass;
 use Psalm\Issue\UnsafeGenericInstantiation;
@@ -72,6 +77,7 @@ use Psalm\Type\Atomic\TDependentGetClass;
 use Psalm\Type\Atomic\TFalse;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TLiteralClassString;
+use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TMixed;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
@@ -940,6 +946,10 @@ final class NewAnalyzer extends CallAnalyzer
             if ($declaring_method_id) {
                 $method_storage = $codebase->methods->getStorage($declaring_method_id);
 
+                if (!$can_extend) {
+                    self::checkLiteralDateArgument($statements_analyzer, $codebase, $stmt, $declaring_method_id);
+                }
+
                 $caller_identifier = $statements_analyzer->getFullyQualifiedFunctionMethodOrNamespaceName() ?? '';
                 if (strtolower($declaring_method_id->fq_class_name) !== strtolower($context->self ?? '')
                     && !NamespaceAnalyzer::isWithinAny($caller_identifier, $method_storage->internal)
@@ -1024,6 +1034,78 @@ final class NewAnalyzer extends CallAnalyzer
         }
 
         self::taintNewObject($statements_analyzer, $stmt, $method_id, $fq_class_name, $storage, $context);
+    }
+
+    /**
+     * The date and time constructors parse a literal string while the code is analysed: report one they throw for
+     */
+    private static function checkLiteralDateArgument(
+        StatementsAnalyzer $statements_analyzer,
+        Codebase $codebase,
+        PhpParser\Node\Expr\New_ $stmt,
+        MethodIdentifier $declaring_method_id,
+    ): void {
+        $param_name = match (strtolower($declaring_method_id->fq_class_name)) {
+            'datetime', 'datetimeimmutable' => 'datetime',
+            'dateinterval' => 'duration',
+            default => null,
+        };
+
+        if ($param_name === null) {
+            return;
+        }
+
+        $arg_value = null;
+
+        foreach ($stmt->getArgs() as $offset => $arg) {
+            if ($arg->unpack) {
+                return;
+            }
+
+            if ($arg->name !== null ? $arg->name->name === $param_name : $offset === 0) {
+                $arg_value = $arg->value;
+                break;
+            }
+        }
+
+        $arg_type = $arg_value !== null ? $statements_analyzer->node_data->getType($arg_value) : null;
+
+        if ($arg_value === null || $arg_type === null) {
+            return;
+        }
+
+        $failures = [];
+
+        foreach ($arg_type->getAtomicTypes() as $atomic_type) {
+            if (!$atomic_type instanceof TLiteralString) {
+                return;
+            }
+
+            try {
+                $parsed = $param_name === 'duration'
+                    ? new DateInterval($atomic_type->value)
+                    : new DateTimeImmutable($atomic_type->value);
+                unset($parsed);
+            } catch (Exception $e) {
+                $failures[] = "'" . $atomic_type->value . "': " . $e->getMessage();
+            }
+        }
+
+        if ($failures === []) {
+            return;
+        }
+
+        $message = 'Argument 1 of ' . $codebase->methods->getCasedMethodId($declaring_method_id)
+            . ' throws for ' . $failures[0];
+        $code_location = new CodeLocation($statements_analyzer, $arg_value);
+        $method_id = (string) $declaring_method_id;
+
+        IssueBuffer::maybeAdd(
+            count($failures) === count($arg_type->getAtomicTypes())
+                ? new InvalidArgument($message, $code_location, $method_id)
+                : new PossiblyInvalidArgument($message, $code_location, $method_id),
+            $statements_analyzer->getSuppressedIssues(),
+        );
     }
 
     /**
