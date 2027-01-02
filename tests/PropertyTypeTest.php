@@ -17713,6 +17713,30 @@ final class PropertyTypeTest extends TestCase
                     class B extends A {}',
                 'error_message' => 'InvalidPropertyAssignmentValue',
             ],
+            'propertyAReferenceIsBoundToMustExist' => [
+                'code' => '<?php
+                    final class Holder {
+                        public int $value = 0;
+                    }
+
+                    function bind(Holder $holder): void {
+                        $x = 1;
+                        $holder->nope = &$x;
+                    }',
+                'error_message' => 'UndefinedPropertyAssignment',
+            ],
+            'referenceBoundToATypedPropertyIsCheckedAgainstItsType' => [
+                'code' => '<?php
+                    final class Holder {
+                        public int $value = 0;
+                    }
+
+                    function bind(Holder $holder): void {
+                        $x = "s";
+                        $holder->value = &$x;
+                    }',
+                'error_message' => 'InvalidPropertyAssignmentValue',
+            ],
             'assignPrivatePropertyOfParentOnChildInstanceFromChildContext' => [
                 'code' => '<?php
                     class A {

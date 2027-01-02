@@ -2268,6 +2268,38 @@ final class AssignmentAnalyzer
     }
 
     /**
+     * Checks a property of an object that a reference is bound to like one that is assigned what the reference holds:
+     * PHP checks it against the type of the property too
+     */
+    private static function analyzeInstancePropertyReferenceTarget(
+        StatementsAnalyzer $statements_analyzer,
+        PropertyFetch $assign_var,
+        Union $referenced_type,
+        Context $context,
+    ): void {
+        $var_id = ExpressionIdentifier::getExtendedVarId(
+            $assign_var,
+            $statements_analyzer->getFQCLN(),
+            $statements_analyzer,
+        );
+
+        // as for a static property, the old binding is released first, so that the check does not write through it
+        if ($var_id !== null) {
+            $context->removePossibleReference($var_id);
+        }
+
+        self::analyzePropertyAssignment(
+            $statements_analyzer,
+            $statements_analyzer->codebase,
+            $assign_var,
+            $context,
+            null,
+            $referenced_type,
+            $var_id === '' ? null : $var_id,
+        );
+    }
+
+    /**
      * The variable $var_id is bound to something else than what it references now, which keeps its value
      */
     public static function releaseBinding(
@@ -2393,6 +2425,15 @@ final class AssignmentAnalyzer
             && !self::analyzeStaticPropertyReferenceTarget($statements_analyzer, $stmt->var, $context)
         ) {
             return false;
+        }
+
+        if ($stmt->var instanceof PropertyFetch) {
+            self::analyzeInstancePropertyReferenceTarget(
+                $statements_analyzer,
+                $stmt->var,
+                $statements_analyzer->node_data->getType($stmt->expr) ?? Type::getMixed(),
+                $context,
+            );
         }
 
         $lhs_var_id = ExpressionIdentifier::getExtendedVarId(

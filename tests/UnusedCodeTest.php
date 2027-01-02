@@ -3179,6 +3179,27 @@ final class UnusedCodeTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.3',
             ],
+            'objectWhosePropertyIsBoundByReferenceIsUsed' => [
+                'code' => '<?php
+                    final class Holder {
+                        public int $value = 0;
+                    }
+
+                    function bind(Holder $holder): void {
+                        $x = 1;
+                        $holder->value = &$x;
+                    }
+
+                    function bindOnStdClass(stdClass $object): void {
+                        $x = 1;
+                        $object->prop = &$x;
+                    }
+
+                    $holder = new Holder();
+                    bind($holder);
+                    echo $holder->value;
+                    bindOnStdClass(new stdClass());',
+            ],
             'possiblyUnusedParamWithUnderscore' => [
                 'code' => '<?php
                     final class A {
