@@ -607,6 +607,7 @@ final class ScanFromCacheTest extends TestCase
         file_put_contents($dir . '/boot.php', '<?php function psalm_test_later_loaded(): void {}');
 
         try {
+            /** @psalm-suppress UnresolvableInclude */
             require $dir . '/boot.php';
             $config->collectPredefinedFunctions();
             self::assertSame(['main.php:DuplicateFunction'], $this->analyze($config, $providers));
@@ -634,6 +635,7 @@ final class ScanFromCacheTest extends TestCase
         file_put_contents($dir . '/vendor/functions.php', '<?php function psalm_test_later_loaded_guard(): void {}');
 
         try {
+            /** @psalm-suppress UnresolvableInclude */
             require $dir . '/vendor/functions.php';
             $config->collectPredefinedFunctions();
             self::assertSame(['U.php:UndefinedClass'], $this->analyze($config, $providers));
