@@ -6496,6 +6496,33 @@ final class PropertyTypeTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.3',
             ],
+            'privatePropertyOfTheClassReadingItIsKeptAfterCallingAMethodWritingTheOneOfASubclass' => [
+                'code' => '<?php
+                    class A {
+                        private int $n = 1;
+
+                        /** @return 5 */
+                        public static function f(C $c): int {
+                            $c->n = 5;
+                            $c->m();
+
+                            return $c->n;
+                        }
+                    }
+
+                    class B extends A {
+                        private int $n = 1;
+
+                        public function m(): void {
+                            $this->n = 0;
+                        }
+                    }
+
+                    final class C extends B {}',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.3',
+            ],
             'propertyAssignedByTheConstructorOfABuiltinParentIsForgottenAfterTheParentCall' => [
                 'code' => '<?php
                     final class InvalidEmail extends Exception {

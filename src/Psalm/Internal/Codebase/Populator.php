@@ -783,13 +783,15 @@ final class Populator
 
                         if ($callee_classes[$callee_id] !== $class_storage) {
                             foreach ($property_mutations as $name => $_) {
-                                if (MethodCallPurityAnalyzer::isPrivateToAncestor(
+                                $private_id = MethodCallPurityAnalyzer::getPrivateOfAncestor(
                                     $this->classlike_storage_provider,
                                     $callee_classes[$callee_id],
                                     $class_storage,
                                     $name,
-                                )) {
-                                    $parent_privates[$name] = true;
+                                );
+
+                                if ($private_id !== null) {
+                                    $parent_privates[$name] = $private_id;
                                 }
                             }
                         }
@@ -798,7 +800,8 @@ final class Populator
                             if (isset($parent_privates[$name])) {
                                 // a property the method writes itself, or through another call, stays written
                                 if (!isset($method_storage->this_property_mutations[$name])) {
-                                    $method_storage->this_property_mutations_of_parent_privates[$name] = true;
+                                    $method_storage->this_property_mutations_of_parent_privates[$name]
+                                        = $parent_privates[$name];
                                 }
                             } elseif (isset($method_storage->this_property_mutations_of_parent_privates[$name])) {
                                 unset($method_storage->this_property_mutations_of_parent_privates[$name]);

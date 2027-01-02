@@ -107,9 +107,9 @@ final class MethodStorage extends FunctionLikeStorage
     /**
      * Those of $this_property_mutations that the body writes only through a method of a parent class it calls, as a
      * private property of that class or of one it extends: a property the class of the method doesn't have, or has
-     * another one of the same name of
+     * another one of the same name of, with the id of that property
      *
-     * @var array<string, true>
+     * @var array<string, string>
      */
     public array $this_property_mutations_of_parent_privates = [];
 

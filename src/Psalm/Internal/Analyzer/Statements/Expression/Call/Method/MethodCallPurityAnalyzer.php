@@ -702,6 +702,9 @@ final class MethodCallPurityAnalyzer
                 $method_id,
                 $method_storage,
                 $class_storage,
+                $context->self !== null && $codebase->classlike_storage_provider->has($context->self)
+                    ? $codebase->classlike_storage_provider->get($context->self)
+                    : null,
                 $this_property_mutations,
             );
 
@@ -787,12 +790,12 @@ final class MethodCallPurityAnalyzer
             if ((!isset($class_storage->declaring_property_ids[$name])
                     && !isset($context->vars_in_scope['$this->' . $name]))
                 || isset($method_storage->this_property_mutations_of_parent_privates[$name])
-                || self::isPrivateToAncestor(
+                || self::getPrivateOfAncestor(
                     $codebase->classlike_storage_provider,
                     $ancestor_storage,
                     $class_storage,
                     $name,
-                )
+                ) !== null
             ) {
                 unset($this_property_mutations[$path]);
 
@@ -840,7 +843,8 @@ final class MethodCallPurityAnalyzer
 
     /**
      * The properties of the receiver a method writes, without the private properties of the class it appears in, or of
-     * a class that one extends, which the receiver has another one of the same name of, or none
+     * a class that one extends, which the receiver has another one of the same name of, or none, unless the code of
+     * $scope_storage, which reads the property, is that of the class declaring it
      *
      * @param ?array<string, bool> $this_property_mutations
      * @return ?array<string, bool>
@@ -851,6 +855,7 @@ final class MethodCallPurityAnalyzer
         MethodIdentifier $method_id,
         MethodStorage $method_storage,
         ClassLikeStorage $class_storage,
+        ?ClassLikeStorage $scope_storage,
         ?array $this_property_mutations,
     ): ?array {
         $appearing_class = ($codebase->methods->getAppearingMethodId($method_id) ?? $method_id)->fq_class_name;
@@ -864,14 +869,23 @@ final class MethodCallPurityAnalyzer
         foreach ($this_property_mutations ?? [] as $path => $_) {
             $name = explode('->', $path, 2)[0];
 
-            if (isset($method_storage->this_property_mutations_of_parent_privates[$name])
-                || ($appearing_storage !== $class_storage
-                    && self::isPrivateToAncestor(
+            $private_id = $method_storage->this_property_mutations_of_parent_privates[$name]
+                ?? ($appearing_storage !== $class_storage
+                    ? self::getPrivateOfAncestor(
                         $codebase->classlike_storage_provider,
                         $appearing_storage,
                         $class_storage,
                         $name,
-                    ))
+                    )
+                    : null);
+
+            if ($private_id !== null
+                && $private_id !== self::getPropertyIdSeenFrom(
+                    $codebase->classlike_storage_provider,
+                    $class_storage,
+                    $scope_storage,
+                    $name,
+                )
             ) {
                 unset($this_property_mutations[$path]);
             }
@@ -881,37 +895,70 @@ final class MethodCallPurityAnalyzer
     }
 
     /**
-     * Whether the property a method of the ancestor writes is a private one of the ancestor or of a class it extends,
-     * which the class does not see, and of which it may have another one of the same name
+     * The id of the property a method of the ancestor writes if it is a private one of the ancestor or of a class it
+     * extends, which the class does not see, and of which it may have another one of the same name
      *
      * @psalm-capabilities read-props
      */
-    public static function isPrivateToAncestor(
+    public static function getPrivateOfAncestor(
         ClassLikeStorageProvider $classlike_storage_provider,
         ClassLikeStorage $ancestor_storage,
         ClassLikeStorage $class_storage,
         string $name,
-    ): bool {
+    ): ?string {
         foreach ([$ancestor_storage->name, ...$ancestor_storage->parent_classes] as $writing_class) {
             if (!$classlike_storage_provider->has($writing_class)) {
-                return false;
+                return null;
             }
 
             $writing_storage = $classlike_storage_provider->get($writing_class);
 
             if (isset($writing_storage->appearing_property_ids[$name])) {
+                $property_id = $writing_storage->appearing_property_ids[$name];
                 $declaring_class = $writing_storage->declaring_property_ids[$name] ?? null;
 
-                return $writing_storage->appearing_property_ids[$name]
-                        !== ($class_storage->appearing_property_ids[$name] ?? null)
+                return $property_id !== ($class_storage->appearing_property_ids[$name] ?? null)
                     && $declaring_class !== null
                     && $classlike_storage_provider->has($declaring_class)
                     && ($classlike_storage_provider->get($declaring_class)->properties[$name] ?? null)?->visibility
-                        === ClassLikeAnalyzer::VISIBILITY_PRIVATE;
+                        === ClassLikeAnalyzer::VISIBILITY_PRIVATE
+                    ? $property_id
+                    : null;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * The id of the property that `$x->name` is in code of the class $scope_storage, for an object of the class
+     * $class_storage: a private property of the scope, if it or one of its traits declares one and the object is one of
+     * it, or the one the class has
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function getPropertyIdSeenFrom(
+        ClassLikeStorageProvider $classlike_storage_provider,
+        ClassLikeStorage $class_storage,
+        ?ClassLikeStorage $scope_storage,
+        string $name,
+    ): ?string {
+        $scope_property_id = $scope_storage?->appearing_property_ids[$name] ?? null;
+        $declaring_class = $scope_storage?->declaring_property_ids[$name] ?? null;
+
+        if ($scope_storage !== null
+            && $scope_property_id === $scope_storage->name . '::$' . $name
+            && $declaring_class !== null
+            && $classlike_storage_provider->has($declaring_class)
+            && ($classlike_storage_provider->get($declaring_class)->properties[$name] ?? null)?->visibility
+                === ClassLikeAnalyzer::VISIBILITY_PRIVATE
+            && ($scope_storage === $class_storage
+                || isset($class_storage->parent_classes[strtolower($scope_storage->name)]))
+        ) {
+            return $scope_property_id;
+        }
+
+        return $class_storage->appearing_property_ids[$name] ?? null;
     }
 
     /**
