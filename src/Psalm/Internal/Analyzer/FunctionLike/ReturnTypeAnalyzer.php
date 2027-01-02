@@ -938,7 +938,12 @@ final class ReturnTypeAnalyzer
                 && (Config::getInstance()->restrict_return_types
                     || (!$inferred_return_type->isNullable() && $declared_return_type->isNullable())
                     || (!$inferred_return_type->isFalsable() && $declared_return_type->isFalsable()))
-                && self::isMoreSpecificThanDeclared($codebase, $inferred_return_type, $declared_return_type)
+                && self::isMoreSpecificThanDeclared(
+                    $codebase,
+                    $inferred_return_type,
+                    $declared_return_type,
+                    self::getTemplateDefinersInScope($function, $function_like_storage),
+                )
             ) {
                 if (IssueBuffer::accepts(
                     new LessSpecificReturnType(

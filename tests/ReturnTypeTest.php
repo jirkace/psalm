@@ -227,6 +227,51 @@ final class ReturnTypeTest extends TestCase
         );
     }
 
+    public function testBoundOfATemplateTheDocblockCannotNameIsNotMoreSpecificThanTheDeclaredType(): void
+    {
+        $config = $this->project_analyzer->getConfig();
+        $config->throw_exception = false;
+        $config->restrict_return_types = true;
+        $this->project_analyzer->setPhpVersion('8.0', 'tests');
+
+        $file_path = self::$src_dir_path . 'somefile.php';
+
+        $this->addFile(
+            $file_path,
+            '<?php
+                abstract class Model {}
+
+                final class Info {
+                    /**
+                     * @template T of Model
+                     * @param class-string<T> $class
+                     */
+                    public function __construct(private string $class) {}
+
+                    /**
+                     * @return class-string<Model>
+                     */
+                    public function getClass(): string {
+                        return $this->class;
+                    }
+
+                    public function getName(): string {
+                        return $this->class;
+                    }
+                }',
+        );
+
+        $this->analyzeFile($file_path, new Context());
+
+        self::assertSame(
+            [['LessSpecificReturnType', 18]],
+            array_map(
+                static fn(IssueData $issue): array => [$issue->type, $issue->line_from],
+                IssueBuffer::getIssuesDataForFile($file_path),
+            ),
+        );
+    }
+
     public function testUnicodeEscapeOfADocblockStringLiteralIsNotTheInternalEncoding(): void
     {
         $encoding = mb_internal_encoding();
