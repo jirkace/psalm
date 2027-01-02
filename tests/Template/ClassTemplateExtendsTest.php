@@ -10692,6 +10692,38 @@ final class ClassTemplateExtendsTest extends TestCase
                     }',
                 'error_message' => 'InvalidReturnStatement - src' . DIRECTORY_SEPARATOR . 'somefile.php:16:32 - The inferred type \'DateTime\' does not match',
             ],
+            'inheritedPropertyOfADocblockTypeComparedOnAGenericObjectKeepsItsDocblockOrigin' => [
+                'code' => '<?php
+                    interface ParentI {}
+
+                    /**
+                     * @template TParent of ParentI|null = null
+                     */
+                    abstract class NodeDef {}
+
+                    /**
+                     * @template TParent of ParentI|null = null
+                     * @extends NodeDef<TParent>
+                     */
+                    abstract class ArrayDef extends NodeDef implements ParentI {
+                        /** @var NodeDef<$this> */
+                        protected NodeDef $prototype;
+
+                        /** @var array<string, int> */
+                        protected array $children = [];
+
+                        public function check(): void {
+                            if (rand(0, 1)
+                                && (!$this->prototype instanceof self
+                                    || isset($this->prototype->prototype)
+                                    || !$this->prototype->children)
+                            ) {
+                                throw new Exception();
+                            }
+                        }
+                    }',
+                'error_message' => 'DocblockTypeContradiction - src' . DIRECTORY_SEPARATOR . 'somefile.php:22:37 - Cannot resolve types for $this->prototype->prototype with docblock-defined type',
+            ],
             'propertyOfAParentWrittenOnAChildWithoutTypeArgumentsIsCheckedAgainstTheBound' => [
                 'code' => '<?php
                     /**

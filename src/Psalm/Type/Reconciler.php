@@ -3852,7 +3852,7 @@ class Reconciler
             );
 
             if ($object_type !== null) {
-                return AtomicPropertyFetchAnalyzer::localizeReadType(
+                $localized_type = AtomicPropertyFetchAnalyzer::localizeReadType(
                     $codebase,
                     $class_property_type,
                     $object_type,
@@ -3860,6 +3860,9 @@ class Reconciler
                     $declaring_class_storage,
                     $property_id,
                 );
+
+                // the type arguments of the object don't make the type of a docblock a native one
+                return $class_property_type->from_docblock ? $localized_type->setFromDocblock() : $localized_type;
             }
 
             return TypeExpander::expandUnion(
