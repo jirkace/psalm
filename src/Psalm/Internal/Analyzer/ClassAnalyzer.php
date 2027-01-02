@@ -1728,6 +1728,8 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
     /**
      * The class between the class and the one declaring the property first that redeclares it last: the type of
      * each redeclaration was checked against the one before, which may have narrowed or widened it
+     *
+     * @psalm-capabilities read-props
      */
     private static function getNearestDeclaringClass(
         Codebase $codebase,
@@ -1754,6 +1756,7 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
      * declarations it overrides, and a property that stores a value can be both read and written
      *
      * @return array{bool, bool} whether it has a get and a set hook
+     * @psalm-capabilities read-props
      */
     private static function getHooksOfOverriddenProperty(
         Codebase $codebase,
@@ -1769,7 +1772,7 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
             ...$guide_class_storage->class_implements,
             ...$guide_class_storage->parent_interfaces,
         ] as $class_name) {
-            $property_storage = $codebase->classlikes->getStorageFor($class_name)?->properties[$property_name] ?? null;
+            $property_storage = $codebase->classlikes->getStorageFor($class_name)->properties[$property_name] ?? null;
 
             if ($property_storage === null
                 || ($class_name !== $guide_class_storage->name
