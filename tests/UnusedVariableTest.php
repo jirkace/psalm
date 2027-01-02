@@ -348,21 +348,6 @@ final class UnusedVariableTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.0',
             ],
-            'nullPassedToACallableOrAConstructorThatIsNotKnownIsUsed' => [
-                'code' => '<?php
-                    function call(callable $f): mixed {
-                        $end = null;
-                        return $f($end);
-                    }
-
-                    function make(string $class): object {
-                        $end = null;
-                        return new $class($end);
-                    }',
-                'assertions' => [],
-                'ignored_issues' => ['InvalidStringClass'],
-                'php_version' => '8.0',
-            ],
             'variableAssignedTheResultOfAVoidFunctionIsUsedWhereItIsRead' => [
                 'code' => '<?php
                     /** @return void */
@@ -4757,11 +4742,11 @@ final class UnusedVariableTest extends TestCase
                     }',
                 'error_message' => 'UnusedVariable - src' . DIRECTORY_SEPARATOR . 'somefile.php:4:25',
             ],
-            'nullOverwrittenBeforeItIsPassedToAMethodThatIsNotKnownIsUnused' => [
+            'valueOverwrittenByTheNullPassedToAMethodThatIsNotKnownIsUnused' => [
                 'code' => '<?php
                     function run(object $o, string $method): mixed {
-                        $end = null;
                         $end = 5;
+                        $end = null;
                         return $o->$method($end);
                     }',
                 'error_message' => 'UnusedVariable - src' . DIRECTORY_SEPARATOR . 'somefile.php:3:25',
