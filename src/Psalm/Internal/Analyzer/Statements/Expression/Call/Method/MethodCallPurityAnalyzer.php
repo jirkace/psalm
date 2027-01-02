@@ -943,8 +943,8 @@ final class MethodCallPurityAnalyzer
         ?ClassLikeStorage $scope_storage,
         string $name,
     ): ?string {
-        $scope_property_id = $scope_storage?->appearing_property_ids[$name] ?? null;
-        $declaring_class = $scope_storage?->declaring_property_ids[$name] ?? null;
+        $scope_property_id = $scope_storage->appearing_property_ids[$name] ?? null;
+        $declaring_class = $scope_storage->declaring_property_ids[$name] ?? null;
 
         if ($scope_storage !== null
             && $scope_property_id === $scope_storage->name . '::$' . $name
