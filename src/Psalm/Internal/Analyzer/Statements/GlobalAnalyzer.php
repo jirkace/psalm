@@ -42,6 +42,7 @@ use function array_pop;
 use function explode;
 use function in_array;
 use function is_string;
+use function str_contains;
 use function substr;
 
 /**
@@ -616,9 +617,11 @@ final class GlobalAnalyzer
     }
 
     /**
-     * The other function-likes that the function-like of $storage calls by name, and those that they do
+     * The other function-likes that the function-like of $storage calls by name, with the overrides a called method
+     * runs in the class the call names (see CalledOverridesResolver), and those that they call
      *
-     * @return array<lowercase-string, FunctionLikeStorage> keyed by the id used at the call site
+     * @return array<lowercase-string, FunctionLikeStorage> keyed by the id used at the call site, or by the class the
+     *                                                      call names and the method for an override
      */
     public static function getFunctionLikesCalledBy(
         StatementsAnalyzer $statements_analyzer,
@@ -661,6 +664,23 @@ final class GlobalAnalyzer
                 if (!isset($seen[$callee_storage])) {
                     $seen[$callee_storage] = true;
                     $queue[] = $callee_storage;
+                }
+
+                if (!$callee_storage instanceof MethodStorage || !str_contains($function_like_id, '::')) {
+                    continue;
+                }
+
+                // and the overrides it runs through `$this` or `static` in the class the call names
+                $called_class = MethodIdentifier::wrap($function_like_id)->fq_class_name;
+
+                $overrides = CalledOverridesResolver::getOverrides($codebase, $callee_storage, $called_class);
+
+                foreach ($overrides as $method_name => $override) {
+                    $callee_storages[$called_class . '::' . $method_name] = $override;
+                    if (!isset($seen[$override])) {
+                        $seen[$override] = true;
+                        $queue[] = $override;
+                    }
                 }
             }
         }

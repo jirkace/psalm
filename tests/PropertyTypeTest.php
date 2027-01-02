@@ -6293,6 +6293,63 @@ final class PropertyTypeTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.3',
             ],
+            'staticPropertyAssignedByAStaticOverrideIsForgottenAfterACallOfAFunctionOrMethodCallingTheInheritedMethod' => [
+                'code' => '<?php
+                    abstract class Machine {
+                        public static int $total = 0;
+
+                        public static function finish(): void {
+                            static::afterSale();
+                        }
+
+                        protected static function afterSale(): void {}
+                    }
+
+                    final class CoffeeMachine extends Machine {
+                        #[Override]
+                        protected static function afterSale(): void {
+                            self::$total = 0;
+                        }
+                    }
+
+                    final class Shop {
+                        public static function close(): void {
+                            CoffeeMachine::finish();
+                        }
+                    }
+
+                    function close(): void {
+                        CoffeeMachine::finish();
+                    }
+
+                    function closeLater(): void {
+                        close();
+                    }
+
+                    function viaMethod(): string {
+                        Machine::$total = 2;
+                        Shop::close();
+
+                        return Machine::$total === 0 ? "empty" : "not empty";
+                    }
+
+                    function viaFunction(): string {
+                        Machine::$total = 2;
+                        close();
+
+                        return Machine::$total === 0 ? "empty" : "not empty";
+                    }
+
+                    function viaTwoFunctions(): string {
+                        Machine::$total = 2;
+                        closeLater();
+
+                        return Machine::$total === 0 ? "empty" : "not empty";
+                    }',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.3',
+            ],
             'globalAssignedByAnOverrideThatAnInheritedMethodCallsIsReadAgainAfterTheCall' => [
                 'code' => '<?php
                     $coins = 0;
@@ -6350,6 +6407,57 @@ final class PropertyTypeTest extends TestCase
                         global $coins;
                         $coins = 2;
                         CoffeeMachine::finish();
+
+                        return $coins === 0 ? "empty" : "not empty";
+                    }',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.3',
+            ],
+            'globalAssignedByAStaticOverrideIsReadAgainAfterACallOfAFunctionOrMethodCallingTheInheritedMethod' => [
+                'code' => '<?php
+                    $coins = 0;
+
+                    abstract class Machine {
+                        public static function finish(): void {
+                            static::afterSale();
+                        }
+
+                        protected static function afterSale(): void {}
+                    }
+
+                    final class CoffeeMachine extends Machine {
+                        #[Override]
+                        protected static function afterSale(): void {
+                            global $coins;
+                            $coins = 0;
+                        }
+                    }
+
+                    final class Shop {
+                        public static function close(): void {
+                            CoffeeMachine::finish();
+                        }
+                    }
+
+                    function close(): void {
+                        CoffeeMachine::finish();
+                    }
+
+                    function viaFunction(): string {
+                        /** @var int $coins */
+                        global $coins;
+                        $coins = 2;
+                        close();
+
+                        return $coins === 0 ? "empty" : "not empty";
+                    }
+
+                    function viaMethod(): string {
+                        /** @var int $coins */
+                        global $coins;
+                        $coins = 2;
+                        Shop::close();
 
                         return $coins === 0 ? "empty" : "not empty";
                     }',
@@ -16311,6 +16419,39 @@ final class PropertyTypeTest extends TestCase
                 'error_message' => 'PossiblyInvalidPropertyAssignmentValue',
                 'error_levels' => [],
                 'php_version' => '8.0',
+            ],
+            'staticPropertyKeepsItsTypeAfterAFunctionCallsTheInheritedMethodOnTheParentClass' => [
+                'code' => '<?php
+                    abstract class Machine {
+                        public static int $total = 0;
+
+                        public static function finish(): void {
+                            static::afterSale();
+                        }
+
+                        protected static function afterSale(): void {}
+                    }
+
+                    final class CoffeeMachine extends Machine {
+                        #[Override]
+                        protected static function afterSale(): void {
+                            self::$total = 0;
+                        }
+                    }
+
+                    function close(): void {
+                        Machine::finish();
+                    }
+
+                    function viaFunction(): string {
+                        Machine::$total = 2;
+                        close();
+
+                        return Machine::$total === 0 ? "empty" : "not empty";
+                    }',
+                'error_message' => 'TypeDoesNotContainType - src' . DIRECTORY_SEPARATOR . 'somefile.php:27:32 - 0 cannot be identical to 2',
+                'error_levels' => [],
+                'php_version' => '8.3',
             ],
             'parentTypeAndInvalidTypeAssignedToStaticProperty' => [
                 'code' => '<?php

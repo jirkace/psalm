@@ -11,6 +11,7 @@ use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\MethodAnalyzer;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
+use Psalm\Internal\Analyzer\Statements\Expression\Call\CalledOverridesResolver;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Perf;
 use Psalm\Internal\PhpVisitor\Reflector\FunctionLikeDocblockScanner;
@@ -861,6 +862,7 @@ final class Populator
         // that its callers don't have yet
         $calls = [];
         $added_mutations = [];
+        $codebase = ProjectAnalyzer::getInstance()->getCodebase();
 
         foreach ($this->classlike_storage_provider->getNew() as $class_storage) {
             $class_name_lc = strtolower($class_storage->name);
@@ -876,6 +878,20 @@ final class Populator
 
                             if ($callee[0]->static_property_mutations !== null) {
                                 $added_mutations[$callee_id] = $callee[0]->static_property_mutations;
+                            }
+
+                            // the overrides the callee runs through `$this` or `static` in the class the call names
+                            foreach (CalledOverridesResolver::getOverrides(
+                                $codebase,
+                                $callee[0],
+                                $callee[1]->name,
+                            ) as $override_method_name => $override) {
+                                $override_id = spl_object_id($override);
+                                $calls[$override_id][$call_id] = [$callee[1], $override_method_name];
+
+                                if ($override->static_property_mutations !== null) {
+                                    $added_mutations[$override_id] = $override->static_property_mutations;
+                                }
                             }
                         }
                     }
