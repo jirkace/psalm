@@ -30634,6 +30634,20 @@ final class TaintTest extends TestCase
                     }',
                 'error_message' => 'TaintedInclude',
             ],
+            'taintWrittenThroughAReferenceToAPropertyStaysAfterAReadOfTheProperty' => [
+                'code' => '<?php
+                    final class Journal {
+                        public string $entry = "";
+
+                        public function add(): void {
+                            $entry = &$this->entry;
+                            $entry = (string) $_GET["e"];
+                            echo strlen($this->entry);
+                            echo $entry;
+                        }
+                    }',
+                'error_message' => 'TaintedHtml',
+            ],
             'arrayWalkCallbackWritingTaintedValuesByReference' => [
                 'code' => '<?php
                     $items = ["a"];

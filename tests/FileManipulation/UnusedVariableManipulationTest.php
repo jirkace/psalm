@@ -608,6 +608,41 @@ final class UnusedVariableManipulationTest extends FileManipulationTestCase
                 'issues_to_fix' => ['UnusedVariable'],
                 'safe_types' => true,
             ],
+            'keepAReferenceToAPropertyReadBeforeAClosureCapturesIt' => [
+                'input' => '<?php
+                    final class Journal {
+                        /** @var list<int> */
+                        public array $times = [1];
+
+                        /** @return Closure():void */
+                        public function resetter(): Closure {
+                            $times = &$this->times;
+                            $last = count($this->times) - 1;
+
+                            return function () use (&$times, $last): void {
+                                $times[$last] = 0;
+                            };
+                        }
+                    }',
+                'output' => '<?php
+                    final class Journal {
+                        /** @var list<int> */
+                        public array $times = [1];
+
+                        /** @return Closure():void */
+                        public function resetter(): Closure {
+                            $times = &$this->times;
+                            $last = count($this->times) - 1;
+
+                            return function () use (&$times, $last): void {
+                                $times[$last] = 0;
+                            };
+                        }
+                    }',
+                'php_version' => '7.4',
+                'issues_to_fix' => ['UnusedVariable'],
+                'safe_types' => true,
+            ],
             'keepTheCallThatMayStopTheExecution' => [
                 'input' => '<?php
                     final class Fails {

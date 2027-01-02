@@ -665,6 +665,7 @@ final class InstancePropertyFetchAnalyzer
         bool $in_assignment,
     ): void {
         $stmt_type = $context->vars_in_scope[$var_id];
+        $scope_parent_nodes = $stmt_type->parent_nodes;
 
         // writing an offset of a property that is still uninitialized creates an array; a type combined from several
         // branches is not from_property, and may hold what one of them assigned, and a closure may run once it is set
@@ -752,12 +753,17 @@ final class InstancePropertyFetchAnalyzer
         // isset() on a property doesn't initialize it where it is false: the branch where it is true does (see
         // SimpleAssertionReconciler), so the context keeps what it knew, as after the read of a property that a write
         // under another name may have initialized
-        $context->vars_in_scope[$var_id] = $context->inside_isset
+        $scope_type = $context->inside_isset
             || (!$in_assignment
                 && $prop_name !== null
                 && InstancePropertyAssignmentAnalyzer::isPossiblyInitialized($context, $prop_name, false))
             ? $stmt_type->setProperties(['initialized' => $was_initialized])
             : $stmt_type;
+
+        // a variable bound to the property by reference shares its type: the read must not lose where that was bound
+        $context->vars_in_scope[$var_id] = ($context->referenced_counts[$var_id] ?? 0) > 0
+            ? $scope_type->addParentNodes($scope_parent_nodes)
+            : $scope_type;
     }
 
     /**

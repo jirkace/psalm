@@ -440,7 +440,11 @@ final class StaticPropertyFetchAnalyzer
         );
 
         if ($var_id !== null) {
-            $context->vars_in_scope[$var_id] = $stmt_type;
+            // a variable bound to the property by reference shares its type: the read must not lose where it was bound
+            $context->vars_in_scope[$var_id] = $type_in_scope !== null
+                && ($context->referenced_counts[$var_id] ?? 0) > 0
+                ? $stmt_type->addParentNodes($type_in_scope->parent_nodes)
+                : $stmt_type;
 
             if ($codebase->store_node_types
                 && !$context->collect_initializations

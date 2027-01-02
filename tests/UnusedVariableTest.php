@@ -323,6 +323,42 @@ final class UnusedVariableTest extends TestCase
                         return $c();
                     }',
             ],
+            'referenceToAPropertyWrittenAfterAReadOfThePropertyIsUsed' => [
+                'code' => '<?php
+                    final class Journal {
+                        /** @var list<int> */
+                        public array $times = [1];
+
+                        /** @var list<int> */
+                        public static array $all = [1];
+
+                        /** @return Closure():void */
+                        public function resetter(): Closure {
+                            $times = &$this->times;
+                            $last = count($this->times) - 1;
+
+                            return function () use (&$times, $last): void {
+                                $times[$last] = 0;
+                            };
+                        }
+
+                        /** @return Closure():void */
+                        public static function staticResetter(): Closure {
+                            $all = &self::$all;
+                            $last = count(self::$all) - 1;
+
+                            return function () use (&$all, $last): void {
+                                $all[$last] = 0;
+                            };
+                        }
+
+                        public function reset(): void {
+                            $times = &$this->times;
+                            $last = count($this->times) - 1;
+                            $times[$last] = 0;
+                        }
+                    }',
+            ],
             'operandsOfAXorOfNonBoolsAreUsed' => [
                 'code' => '<?php
                     function exactlyOne(?string $email, ?string $phone): bool {
@@ -4768,6 +4804,19 @@ final class UnusedVariableTest extends TestCase
                         return $c();
                     }',
                 'error_message' => 'UnusedVariable - src' . DIRECTORY_SEPARATOR . 'somefile.php:3:25',
+            ],
+            'referenceToAPropertyOnlyReadThroughThePropertyIsUnused' => [
+                'code' => '<?php
+                    final class Journal {
+                        /** @var list<int> */
+                        public array $times = [1];
+
+                        public function count(): int {
+                            $times = &$this->times;
+                            return count($this->times);
+                        }
+                    }',
+                'error_message' => 'UnusedVariable - src' . DIRECTORY_SEPARATOR . 'somefile.php:7:29',
             ],
             'assignmentToAnotherVariableAfterAClosureCapturesOneByReferenceIsUnused' => [
                 'code' => '<?php
