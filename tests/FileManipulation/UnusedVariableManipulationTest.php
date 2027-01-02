@@ -608,6 +608,37 @@ final class UnusedVariableManipulationTest extends FileManipulationTestCase
                 'issues_to_fix' => ['UnusedVariable'],
                 'safe_types' => true,
             ],
+            'keepAReferenceToAnItemOfAnArrayPassedToAFunction' => [
+                'input' => '<?php
+                    /** @param array{rates: list<int>, size: int} $config */
+                    function rate(array $config, int $n): int {
+                        $rates = &$config["rates"];
+                        $index = position($config, $n);
+
+                        return $rates[$index];
+                    }
+
+                    /** @param array{rates: list<int>, size: int} $config */
+                    function position(array $config, int $n): int {
+                        return $n % $config["size"];
+                    }',
+                'output' => '<?php
+                    /** @param array{rates: list<int>, size: int} $config */
+                    function rate(array $config, int $n): int {
+                        $rates = &$config["rates"];
+                        $index = position($config, $n);
+
+                        return $rates[$index];
+                    }
+
+                    /** @param array{rates: list<int>, size: int} $config */
+                    function position(array $config, int $n): int {
+                        return $n % $config["size"];
+                    }',
+                'php_version' => '7.4',
+                'issues_to_fix' => ['UnusedVariable'],
+                'safe_types' => true,
+            ],
             'keepTheCallThatMayStopTheExecution' => [
                 'input' => '<?php
                     final class Fails {

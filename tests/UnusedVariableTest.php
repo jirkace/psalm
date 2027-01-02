@@ -323,6 +323,23 @@ final class UnusedVariableTest extends TestCase
                         return $c();
                     }',
             ],
+            'referenceToAnItemOfAnArrayPassedToAFunctionIsUsed' => [
+                'code' => '<?php
+                    /** @param array{rates: list<int>, size: int} $config */
+                    function rate(array $config, int $n): int {
+                        $rates = &$config["rates"];
+                        $index = position($config, $n);
+
+                        return $rates[$index];
+                    }
+
+                    /** @param array{rates: list<int>, size: int} $config */
+                    function position(array $config, int $n): int {
+                        return $n % $config["size"];
+                    }',
+                'assertions' => [],
+                'ignored_issues' => ['MixedReturnStatement'],
+            ],
             'operandsOfAXorOfNonBoolsAreUsed' => [
                 'code' => '<?php
                     function exactlyOne(?string $email, ?string $phone): bool {

@@ -30634,6 +30634,18 @@ final class TaintTest extends TestCase
                     }',
                 'error_message' => 'TaintedInclude',
             ],
+            'taintOfAVariableBoundToAnItemOfAnArrayPassedToAFunctionStays' => [
+                'code' => '<?php
+                    function inspect(array $a): void {}
+
+                    function show(): void {
+                        $a = ["x" => (string) $_GET["x"]];
+                        $r = &$a["x"];
+                        inspect($a);
+                        echo $r;
+                    }',
+                'error_message' => 'TaintedHtml',
+            ],
             'arrayWalkCallbackWritingTaintedValuesByReference' => [
                 'code' => '<?php
                     $items = ["a"];
