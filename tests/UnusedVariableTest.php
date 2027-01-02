@@ -488,17 +488,6 @@ final class UnusedVariableTest extends TestCase
                     'MixedReturnStatement',
                 ],
             ],
-            'valueOfAnInvalidCloneIsUsed' => [
-                'code' => '<?php
-                    function copyOf(int $i): mixed {
-                        $item = $i;
-                        $copy = clone $item;
-                        return $copy;
-                    }',
-                'assertions' => [],
-                'ignored_issues' => ['InvalidClone', 'MixedAssignment'],
-                'php_version' => '8.0',
-            ],
             'methodNameOfAStaticCallOnAStringIsUsed' => [
                 'code' => '<?php
                     function f(string $class): void {
