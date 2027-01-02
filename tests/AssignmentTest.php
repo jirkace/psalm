@@ -1177,6 +1177,27 @@ final class AssignmentTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.0',
             ],
+            'writeOfAVariableVariableReachesTheItemAVariableItMayBeIsBoundTo' => [
+                'code' => '<?php
+                    function assign(string $name): void {
+                        $row = ["k" => 1];
+                        $item = &$row["k"];
+                        $$name = "s";
+                        if (is_array($row)) {
+                            /** @psalm-check-type-exact $row = array{k: "s"|1} */;
+                        }
+                    }
+
+                    function append(string $name): void {
+                        $row = ["k" => [1]];
+                        $item = &$row["k"];
+                        $$name[] = "s";
+                        /** @psalm-check-type-exact $row = non-empty-array{0?: "s", k?: list{"s"|1, ...<"s">}, ...<int<0, max>, "s">} */;
+                    }',
+                'assertions' => [],
+                'ignored_issues' => ['UnusedVariable'],
+                'php_version' => '8.0',
+            ],
             'itemWriteOfAVariableVariableKeepsWhatItCannotWrite' => [
                 'code' => '<?php
                     function f(string $name, bool $b): void {

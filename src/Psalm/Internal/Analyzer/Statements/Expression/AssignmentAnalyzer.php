@@ -4696,6 +4696,17 @@ final class AssignmentAnalyzer
             $context->removeDescendents($var_id, $existing_type, $new_type, $statements_analyzer);
             $context->vars_in_scope[$var_id] = $new_type;
             $context->possibly_assigned_var_ids[$var_id] = true;
+            $context->releaseKeysBoundToList($var_id);
+            $context->writeToReferencesPossiblyBound($var_id, $assign_value_type, $codebase);
+
+            if ($context->references_in_scope) {
+                ArrayAssignmentAnalyzer::updateArraysHoldingBoundItem(
+                    $statements_analyzer,
+                    $context,
+                    $var_id,
+                    new CodeLocation($statements_analyzer, $name),
+                );
+            }
         }
     }
 
@@ -4722,6 +4733,7 @@ final class AssignmentAnalyzer
         }
 
         $var_ids = [];
+        $bound_var_ids = [];
 
         foreach ($context->vars_in_scope as $var_id => $_) {
             // `$this` can't be written
@@ -4730,11 +4742,16 @@ final class AssignmentAnalyzer
                 && !VariableFetchAnalyzer::isSuperGlobal($var_id)
                 && ($names === null || isset($names[$var_id]))
             ) {
-                $var_ids[] = $var_id;
+                // a variable bound to an item writes it to the array holding it before that array may be overwritten
+                if (isset($context->references_in_scope[$var_id])) {
+                    $bound_var_ids[] = $var_id;
+                } else {
+                    $var_ids[] = $var_id;
+                }
             }
         }
 
-        return $var_ids;
+        return [...$bound_var_ids, ...$var_ids];
     }
 
     /**

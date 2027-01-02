@@ -562,6 +562,18 @@ final class ArrayAssignmentAnalyzer
             $context->removeDescendents($var_id, $type, $new_type, $statements_analyzer);
             $context->vars_in_scope[$var_id] = $new_type;
             $context->possibly_assigned_var_ids[$var_id] = true;
+            // the write keeps the keys of a list, but it may add an item
+            $context->releaseKeysBoundToList($var_id, count_only: true);
+            $context->writeToReferencesPossiblyBound($var_id, $new_type, $codebase);
+
+            if ($context->references_in_scope) {
+                self::updateArraysHoldingBoundItem(
+                    $statements_analyzer,
+                    $context,
+                    $var_id,
+                    new CodeLocation($statements_analyzer, $name),
+                );
+            }
         }
     }
 
