@@ -7,6 +7,7 @@ namespace Psalm\Internal\Provider;
 use InvalidArgumentException;
 use Psalm\Internal\Analyzer\Statements\Expression\IncludeAnalyzer;
 use Psalm\Internal\Codebase\Functions;
+use Psalm\Internal\Codebase\Scanner;
 use Psalm\Storage\FileStorage;
 
 use function array_intersect_key;
@@ -98,6 +99,7 @@ final class FileStorageProvider
         // the class-likes in the file, have the spelling they were scanned with
         if ($cached_value->file_path !== $original_file_path
             || !IncludeAnalyzer::hasCurrentIncludePaths($cached_value)
+            || !Scanner::hasCurrentFunctions($cached_value)
         ) {
             // the scan replaces the entry, which the cache would otherwise skip as already stored
             $this->cache->forget($file_path);

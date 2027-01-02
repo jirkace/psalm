@@ -135,6 +135,16 @@ final class FileStorage
      */
     public array $include_path_lookups = [];
 
+    /**
+     * The functions of Psalm's process that the scan of the file looked up, as the autoload files of Composer declare
+     * them, with the file that declared each ('' for a native function), null for one there was none of: the storage
+     * is only reused from the cache while they are the same (see Scanner::hasCurrentFunctions()).
+     *
+     * @internal
+     * @var array<lowercase-string, ?string>
+     */
+    public array $function_lookups = [];
+
     /** @var array<lowercase-string, string> */
     public array $required_by_file_paths = [];
 

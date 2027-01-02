@@ -32,6 +32,7 @@ use Psalm\Storage\FunctionStorage;
 use Psalm\Type;
 use Psalm\Type\Union;
 use ReflectionClass;
+use ReflectionFunction;
 use RuntimeException;
 use Throwable;
 use UnexpectedValueException;
@@ -50,6 +51,7 @@ use function enum_exists;
 use function error_reporting;
 use function explode;
 use function file_exists;
+use function function_exists;
 use function get_included_files;
 use function hash;
 use function in_array;
@@ -209,6 +211,13 @@ final class Scanner
      * @var array<string, Union>
      */
     private array $own_constants = [];
+
+    /**
+     * The functions of Psalm's process the current file looked up so far (see FileStorage::$function_lookups)
+     *
+     * @var array<lowercase-string, ?string>
+     */
+    private array $function_lookups = [];
 
     /** The file whose class-like the plugins get now */
     private ?FileStorage $file_visited_by_plugins = null;
@@ -941,6 +950,7 @@ final class Scanner
         unset($this->files_to_scan_afresh[$file_path]);
         $this->is_current_file_cacheable = true;
         $this->own_constants = [];
+        $this->function_lookups = [];
 
         if (Perf\Collector::$enabled) {
             Perf\Collector::setScan($from_cache ? 'reused' : 'cold', strlen($file_contents));
@@ -1024,7 +1034,13 @@ final class Scanner
         if ($from_cache) {
             $this->codebase->statements_provider->setUnchangedFile($file_path);
             $this->replayCachedScan($file_storage, $will_analyze);
-        } elseif (!$file_storage->has_visitor_issues
+
+            return;
+        }
+
+        $file_storage->function_lookups = $this->function_lookups;
+
+        if (!$file_storage->has_visitor_issues
             && $this->file_storage_provider->cache
             && $this->isCurrentFileCacheable()
         ) {
@@ -1174,6 +1190,46 @@ final class Scanner
     public function isCurrentFileCacheable(): bool
     {
         return $this->is_current_file_cacheable;
+    }
+
+    /**
+     * The file of the function of that name in Psalm's process, '' for a native one, null if there is none: the
+     * storage of the current file is only reused from the cache while it is the same
+     *
+     * @psalm-capabilities read-props|write-this-props|write-refs
+     */
+    public function lookUpFunction(string $function_name): ?string
+    {
+        return $this->function_lookups[strtolower($function_name)] = self::getFunctionFile($function_name);
+    }
+
+    /**
+     * Whether Psalm's process has the functions that the scan which made the storage of a file looked up, declared by
+     * the same files
+     *
+     * @psalm-capabilities read-props
+     */
+    public static function hasCurrentFunctions(FileStorage $file_storage): bool
+    {
+        foreach ($file_storage->function_lookups as $function_name => $function_file) {
+            if (self::getFunctionFile($function_name) !== $function_file) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @psalm-pure
+     */
+    private static function getFunctionFile(string $function_name): ?string
+    {
+        if (!function_exists($function_name)) {
+            return null;
+        }
+
+        return (string) (new ReflectionFunction($function_name))->getFileName();
     }
 
     /**

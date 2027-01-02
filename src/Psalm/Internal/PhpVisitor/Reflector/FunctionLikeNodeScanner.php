@@ -66,7 +66,6 @@ use Psalm\Type\Atomic\TArray;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
-use ReflectionFunction;
 use UnexpectedValueException;
 
 use function array_all;
@@ -1749,14 +1748,15 @@ final class FunctionLikeNodeScanner
             $this->storage = $declared_storage;
 
             return false;
-        } elseif (isset($this->config->getPredefinedFunctions()[$function_id])
-            // a core function the analysed PHP version predates can be polyfilled
-            && InternalCallMapHandler::getIntroducingPhpVersionId($function_id) === null
-        ) {
-            /** @psalm-suppress ArgumentTypeCoercion */
-            $reflection_function = new ReflectionFunction($function_id);
+        } else {
+            $function_file = $this->codebase->scanner->lookUpFunction($function_id);
 
-            if ($reflection_function->getFileName() !== $this->file_path) {
+            if ($function_file !== null
+                && $function_file !== $this->file_path
+                && isset($this->config->getPredefinedFunctions()[$function_id])
+                // a core function the analysed PHP version predates can be polyfilled
+                && InternalCallMapHandler::getIntroducingPhpVersionId($function_id) === null
+            ) {
                 $this->file_storage->scan_issues[] = new DuplicateFunction(
                     'Method ' . $function_id . ' has already been defined as a core function',
                     new CodeLocation($this->file_scanner, $stmt, null, true),

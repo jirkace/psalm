@@ -35,7 +35,6 @@ use Psalm\Internal\Scanner\UnresolvedConstant\UnresolvedTernary;
 use Psalm\Internal\Scanner\UnresolvedConstantComponent;
 use Psalm\Storage\FileStorage;
 use ReflectionClass;
-use ReflectionFunction;
 
 use function class_exists;
 use function count;
@@ -43,7 +42,6 @@ use function defined;
 use function enum_exists;
 use function explode;
 use function file_get_contents;
-use function function_exists;
 use function in_array;
 use function intdiv;
 use function interface_exists;
@@ -573,26 +571,29 @@ final class ExpressionResolver
                 : null;
         }
 
-        if (!$arg instanceof PhpParser\Node\Scalar\String_ || !function_exists($arg->value)) {
+        if (!$arg instanceof PhpParser\Node\Scalar\String_) {
             return null;
         }
 
-        $reflection_function = new ReflectionFunction($arg->value);
+        $guarded_function = ltrim($arg->value, '\\');
+        $defining_file = $codebase->scanner->lookUpFunction($guarded_function);
 
-        if (!$reflection_function->isInternal()) {
-            $defining_file = (string) $reflection_function->getFileName();
+        if ($defining_file === null) {
+            return null;
+        }
 
+        if ($defining_file !== '') {
             // the autoloader loaded the function of a package: a file of the project may no longer declare its own once
             // it is edited, and a stub describes the function it guards
             return !$codebase->register_stub_files
                 && $defining_file !== $file_path
-                && isset($codebase->config->getPredefinedFunctions()[strtolower($reflection_function->getName())])
+                && isset($codebase->config->getPredefinedFunctions()[strtolower($guarded_function)])
                 && $codebase->config->isLibraryFile($defining_file);
         }
 
         // a native function the runtime has but the analysed PHP version does not, as
         // guarded by the polyfill of it
-        return InternalCallMapHandler::getIntroducingPhpVersionId($reflection_function->getName()) === null;
+        return InternalCallMapHandler::getIntroducingPhpVersionId($guarded_function) === null;
     }
 
     /**

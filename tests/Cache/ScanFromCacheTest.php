@@ -595,6 +595,55 @@ final class ScanFromCacheTest extends TestCase
         self::assertSame([], $this->analyze($config, $providers));
     }
 
+    public function testFunctionThatAnAutoloadFileDeclaresSinceTheFunctionOfTheFileWasScanned(): void
+    {
+        [$config, $file_provider, $providers] = $this->createProviders();
+        $main = $this->srcPath('main.php');
+        $contents = '<?php function psalm_test_later_loaded(): void {}';
+        $file_provider->registerFile($main, $contents);
+        self::assertSame([], $this->analyze($config, $providers));
+
+        $dir = TemporaryDirectory::create('psalm-autoload-');
+        file_put_contents($dir . '/boot.php', '<?php function psalm_test_later_loaded(): void {}');
+
+        try {
+            require $dir . '/boot.php';
+            $config->collectPredefinedFunctions();
+            self::assertSame(['main.php:DuplicateFunction'], $this->analyze($config, $providers));
+
+            RuntimeCaches::clearAll();
+            self::assertTrue($providers->file_storage_provider->has($main, $contents));
+        } finally {
+            unlink($dir . '/boot.php');
+            rmdir($dir);
+        }
+    }
+
+    public function testFunctionThatAnAutoloadFileOfAPackageDeclaresSinceItsGuardWasScanned(): void
+    {
+        [$config, $file_provider, $providers] = $this->createProviders();
+        $file_provider->registerFile(
+            $this->srcPath('G.php'),
+            '<?php if (!function_exists("psalm_test_later_loaded_guard")) { final class G {} }',
+        );
+        $file_provider->registerFile($this->srcPath('U.php'), '<?php new G();');
+        self::assertSame([], $this->analyze($config, $providers));
+
+        $dir = TemporaryDirectory::create('psalm-autoload-');
+        mkdir($dir . '/vendor');
+        file_put_contents($dir . '/vendor/functions.php', '<?php function psalm_test_later_loaded_guard(): void {}');
+
+        try {
+            require $dir . '/vendor/functions.php';
+            $config->collectPredefinedFunctions();
+            self::assertSame(['U.php:UndefinedClass'], $this->analyze($config, $providers));
+        } finally {
+            unlink($dir . '/vendor/functions.php');
+            rmdir($dir . '/vendor');
+            rmdir($dir);
+        }
+    }
+
     /**
      * The first file includes the second, which only includes the file the global names
      */

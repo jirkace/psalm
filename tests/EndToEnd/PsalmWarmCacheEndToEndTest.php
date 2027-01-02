@@ -323,6 +323,40 @@ final class PsalmWarmCacheEndToEndTest extends PsalmEndToEndTestCase
         $this->assertSame([[], [], ['InvalidArgument'], ['InvalidArgument'], []], $types);
     }
 
+    public function testAFunctionOfTheProjectFollowsTheFunctionsOfTheAutoloader(): void
+    {
+        $project_dir = TemporaryDirectory::create('PsalmEndToEndAutoloadedFunction_');
+
+        try {
+            mkdir($project_dir . '/src');
+            mkdir($project_dir . '/vendor');
+            file_put_contents($project_dir . '/vendor/autoload.php', '<?php require __DIR__ . "/../boot.php";');
+            file_put_contents($project_dir . '/src/A.php', '<?php function foo(): int { return 1; } echo foo();');
+            file_put_contents(
+                $project_dir . '/psalm.xml',
+                '<?xml version="1.0"?><psalm errorLevel="1" cacheDirectory="cache"'
+                    . ' findUnusedVariablesAndParams="false"><projectFiles><directory name="src"/></projectFiles></psalm>',
+            );
+
+            $types = [];
+
+            foreach ([true, true, false, false, true] as $declared) {
+                file_put_contents($project_dir . '/boot.php', $declared ? '<?php function foo(): int { return 2; }' : '<?php');
+                // run in the project, whose vendor/autoload.php Psalm loads
+                $result = $this->runPsalm(['--no-progress', '--monochrome'], $project_dir, $declared, false);
+                preg_match_all('/^ERROR: (\w+)/m', $result['STDOUT'], $matches);
+                $types[] = $matches[1];
+            }
+        } finally {
+            self::recursiveRemoveDirectory($project_dir);
+        }
+
+        $this->assertSame(
+            [['DuplicateFunction'], ['DuplicateFunction'], [], [], ['DuplicateFunction']],
+            $types,
+        );
+    }
+
     public function testAParameterAMethodStopsUsingIsReportedWithAWarmCache(): void
     {
         $this->initUnusedCodeProject();
