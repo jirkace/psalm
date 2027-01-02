@@ -2295,7 +2295,7 @@ final class AssignmentAnalyzer
             $context,
             null,
             $referenced_type,
-            $var_id === '' ? null : $var_id,
+            $var_id,
         );
     }
 
