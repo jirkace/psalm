@@ -43,6 +43,7 @@ use function explode;
 use function in_array;
 use function is_string;
 use function str_contains;
+use function strtolower;
 use function substr;
 
 /**
@@ -676,7 +677,7 @@ final class GlobalAnalyzer
                 $overrides = CalledOverridesResolver::getOverrides($codebase, $callee_storage, $called_class);
 
                 foreach ($overrides as $method_name => $override) {
-                    $callee_storages[$called_class . '::' . $method_name] = $override;
+                    $callee_storages[strtolower($called_class) . '::' . $method_name] = $override;
                     if (!isset($seen[$override])) {
                         $seen[$override] = true;
                         $queue[] = $override;
