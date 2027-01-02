@@ -2070,7 +2070,7 @@ final class MissingPropertyTypeTest extends FileManipulationTestCase
                         private static $total = 2;
 
                         /**
-                         * @var int
+                         * @var int|string
                          */
                         private $bound = 3;
 
