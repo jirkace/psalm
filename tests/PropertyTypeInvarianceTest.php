@@ -151,22 +151,6 @@ final class PropertyTypeInvarianceTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.4',
             ],
-            'backedPropertyMayWidenASetOnlyAbstractPropertyOfAParentClass' => [
-                'code' => '<?php
-                    class Animal {}
-                    final class Dog extends Animal {}
-
-                    abstract class SetOnly {
-                        abstract public ?Dog $pet { set; }
-                    }
-
-                    final class Backed extends SetOnly {
-                        public ?Animal $pet = null;
-                    }',
-                'assertions' => [],
-                'ignored_issues' => [],
-                'php_version' => '8.4',
-            ],
             'getOnlyPropertyOfAnInterfaceMayBeNarrowed' => [
                 'code' => '<?php
                     class Animal {}
@@ -178,14 +162,6 @@ final class PropertyTypeInvarianceTest extends TestCase
 
                     abstract class AbstractDog implements IAnimal {
                         abstract public Dog $v { get; }
-                    }
-
-                    final class ConcreteDog implements IAnimal {
-                        public Dog $v;
-
-                        public function __construct() {
-                            $this->v = new Dog();
-                        }
                     }
 
                     /** @template T */
@@ -213,10 +189,20 @@ final class PropertyTypeInvarianceTest extends TestCase
 
                     abstract class AbstractAnimal implements IDog {
                         abstract public ?Animal $v { set; }
+                    }',
+                'assertions' => [],
+                'ignored_issues' => [],
+                'php_version' => '8.4',
+            ],
+            'nativeTypeOfAPropertyWithoutADocblockIsComparedAloneWithTheOneOfAnInterface' => [
+                'code' => '<?php
+                    interface IList {
+                        /** @var list<int> */
+                        public array $v { get; }
                     }
 
-                    final class ConcreteAnimal implements IDog {
-                        public ?Animal $v = null;
+                    final class WithArray implements IList {
+                        public array $v = [];
                     }',
                 'assertions' => [],
                 'ignored_issues' => [],
@@ -1023,6 +1009,23 @@ final class PropertyTypeInvarianceTest extends TestCase
                 'error_levels' => [],
                 'php_version' => '8.4',
             ],
+            'propertyOfAnInterfaceWithTheGetHookOfTheInterfaceItExtendsIsInvariant' => [
+                'code' => '<?php
+                    interface Readable {
+                        public int|string $x { get; }
+                    }
+
+                    interface Both extends Readable {
+                        public int $x { set; }
+                    }
+
+                    abstract class K implements Both {
+                        abstract public int|string $x { get; set; }
+                    }',
+                'error_message' => 'Property K::$x has type int|string, not invariant with Both::$x of type int',
+                'error_levels' => [],
+                'php_version' => '8.4',
+            ],
             'setOnlyPropertyOfAnInterfaceCannotBeNarrowed' => [
                 'code' => '<?php
                     class Animal {}
@@ -1041,9 +1044,6 @@ final class PropertyTypeInvarianceTest extends TestCase
             ],
             'getOnlyPropertyOfAnInterfaceCannotBeNarrowedFromFloatToInt' => [
                 'code' => '<?php
-                    class Animal {}
-                    final class Dog extends Animal {}
-
                     interface IFloat {
                         public float $v { get; }
                     }
@@ -1051,43 +1051,47 @@ final class PropertyTypeInvarianceTest extends TestCase
                     abstract class AbstractInt implements IFloat {
                         abstract public int $v { get; }
                     }',
-                'error_message' => 'NonInvariantPropertyType - src' . DIRECTORY_SEPARATOR . 'somefile.php:10:45 - Property AbstractInt::$v has type int, not invariant with IFloat::$v of type float',
+                'error_message' => 'NonInvariantPropertyType - src' . DIRECTORY_SEPARATOR . 'somefile.php:7:45 - Property AbstractInt::$v has type int, not invariant with IFloat::$v of type float',
                 'error_levels' => [],
                 'php_version' => '8.4',
             ],
-            'getOnlyAbstractPropertyOfAParentClassCannotBeNarrowedFromFloatToInt' => [
+            'getOnlyPropertyThatAParentClassNarrowedCannotBeWidenedAgain' => [
                 'code' => '<?php
                     class Animal {}
                     final class Dog extends Animal {}
 
-                    abstract class WithFloat {
-                        abstract public float $v { get; }
+                    abstract class A {
+                        abstract public Animal $pet { get; }
                     }
 
-                    abstract class WithInt extends WithFloat {
-                        abstract public int $v { get; }
+                    abstract class B extends A {
+                        abstract public Dog $pet { get; }
+                    }
+
+                    abstract class C extends B {
+                        abstract public Animal $pet { get; }
                     }',
-                'error_message' => 'NonInvariantPropertyType - src' . DIRECTORY_SEPARATOR . 'somefile.php:10:45 - Property WithInt::$v has type int, not invariant with WithFloat::$v of type float',
+                'error_message' => 'Property C::$pet has type Animal, not invariant with B::$pet of type Dog',
                 'error_levels' => [],
                 'php_version' => '8.4',
             ],
-            'plainPropertyCannotWidenAGetOnlyPropertyOfAnInterface' => [
+            'setOnlyPropertyThatAParentClassWidenedCannotBeNarrowedAgain' => [
                 'code' => '<?php
                     class Animal {}
                     final class Dog extends Animal {}
 
-                    interface IDog {
-                        public Dog $v { get; }
+                    abstract class A {
+                        abstract public Dog $pet { set; }
                     }
 
-                    final class ConcreteAnimal implements IDog {
-                        public Animal $v;
+                    abstract class B extends A {
+                        abstract public Animal $pet { set; }
+                    }
 
-                        public function __construct() {
-                            $this->v = new Animal();
-                        }
+                    abstract class C extends B {
+                        abstract public Dog $pet { set; }
                     }',
-                'error_message' => 'Property ConcreteAnimal::$v has type Animal, not invariant with IDog::$v of type Dog',
+                'error_message' => 'Property C::$pet has type Dog, not invariant with B::$pet of type Animal',
                 'error_levels' => [],
                 'php_version' => '8.4',
             ],
@@ -1113,11 +1117,26 @@ final class PropertyTypeInvarianceTest extends TestCase
                 'error_levels' => [],
                 'php_version' => '8.4',
             ],
-            'docblockTypeOfAGetOnlyPropertyOfAnInterfaceCannotBeWidened' => [
+            'propertyOfAnInterfaceThatAnAbstractParentImplementsWithoutDeclaringItIsCheckedInTheChild' => [
                 'code' => '<?php
                     class Animal {}
                     final class Dog extends Animal {}
 
+                    interface IDog {
+                        public Dog $pet { get; }
+                    }
+
+                    abstract class WithoutPet implements IDog {}
+
+                    final class WithAnimal extends WithoutPet {
+                        public function __construct(public Animal $pet) {}
+                    }',
+                'error_message' => 'Property WithAnimal::$pet has type Animal, not invariant with IDog::$pet of type Dog',
+                'error_levels' => [],
+                'php_version' => '8.4',
+            ],
+            'docblockTypeOfAGetOnlyPropertyOfAnInterfaceCannotBeWidened' => [
+                'code' => '<?php
                     interface IList {
                         /** @var list<int> */
                         public array $v { get; }

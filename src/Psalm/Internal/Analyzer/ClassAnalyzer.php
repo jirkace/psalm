@@ -1298,7 +1298,7 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
             // the property of the parent class was checked against the interface, and this one against it
             if ($location !== null
                 && !(isset($parent_storage->class_implements[$interface_lc])
-                    && isset($parent_storage->declaring_property_ids[$property_name]))
+                    && isset($parent_storage->inheritable_property_ids[$property_name]))
             ) {
                 self::checkTypeOfOverriddenProperty(
                     $codebase,
@@ -1714,7 +1714,7 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
                 $codebase,
                 $storage,
                 $property_storage,
-                $guide_class_storage,
+                self::getNearestDeclaringClass($codebase, $storage, $guide_class_storage, $property_name),
                 $property_name,
                 $fq_class_name,
                 $property_storage->location,
@@ -1723,6 +1723,70 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
         }
 
         return $access_issue_found;
+    }
+
+    /**
+     * The class between the class and the one declaring the property first that redeclares it last: the type of
+     * each redeclaration was checked against the one before, which may have narrowed or widened it
+     */
+    private static function getNearestDeclaringClass(
+        Codebase $codebase,
+        ClassLikeStorage $storage,
+        ClassLikeStorage $guide_class_storage,
+        string $property_name,
+    ): ClassLikeStorage {
+        $declaring_class = $storage->parent_class !== null
+            ? $codebase->classlike_storage_provider->get($storage->parent_class)
+                ->declaring_property_ids[$property_name] ?? null
+            : null;
+
+        if ($declaring_class === null || !isset($storage->parent_classes[strtolower($declaring_class)])) {
+            return $guide_class_storage;
+        }
+
+        $declaring_storage = $codebase->classlike_storage_provider->get($declaring_class);
+
+        return isset($declaring_storage->properties[$property_name]) ? $declaring_storage : $guide_class_storage;
+    }
+
+    /**
+     * Whether the property can be read and written, as the guide declares it: PHP merges its hooks with those of the
+     * declarations it overrides, and a property that stores a value can be both read and written
+     *
+     * @return array{bool, bool} whether it has a get and a set hook
+     */
+    private static function getHooksOfOverriddenProperty(
+        Codebase $codebase,
+        ClassLikeStorage $guide_class_storage,
+        string $property_name,
+    ): array {
+        $has_get = false;
+        $has_set = false;
+
+        foreach ([
+            $guide_class_storage->name,
+            ...$guide_class_storage->parent_classes,
+            ...$guide_class_storage->class_implements,
+            ...$guide_class_storage->parent_interfaces,
+        ] as $class_name) {
+            $property_storage = $codebase->classlikes->getStorageFor($class_name)?->properties[$property_name] ?? null;
+
+            if ($property_storage === null
+                || ($class_name !== $guide_class_storage->name
+                    && $property_storage->visibility === self::VISIBILITY_PRIVATE)
+            ) {
+                continue;
+            }
+
+            if (!$property_storage->is_abstract && !$property_storage->is_virtual) {
+                return [true, true];
+            }
+
+            $has_get = $has_get || $property_storage->hook_get !== null;
+            $has_set = $has_set || $property_storage->hook_set !== null;
+        }
+
+        return [$has_get, $has_set];
     }
 
     /**
@@ -1745,13 +1809,9 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
 
         // a property that only has a get hook and stores no value can't be written, so it may be narrowed, and one
         // that only has a set hook can't be read, so it may be widened
-        $stores_no_value = $guide_property_storage->is_abstract || $guide_property_storage->is_virtual;
-        $is_get_only = $stores_no_value
-            && $guide_property_storage->hook_get !== null
-            && $guide_property_storage->hook_set === null;
-        $is_set_only = $stores_no_value
-            && $guide_property_storage->hook_set !== null
-            && $guide_property_storage->hook_get === null;
+        [$has_get, $has_set] = self::getHooksOfOverriddenProperty($codebase, $guide_class_storage, $property_name);
+        $is_get_only = $has_get && !$has_set;
+        $is_set_only = $has_set && !$has_get;
 
         // a native type the running PHP declares for a property of a builtin class is not known when
         // the analysed PHP version is older
@@ -1800,9 +1860,11 @@ final class ClassAnalyzer extends ClassLikeAnalyzer
             );
         }
 
-        // without a docblock type of its own, the property has the one it overrides
+        // without a docblock type of its own, the property has the one it overrides, or, against an interface, its
+        // native one, which was compared above
         if ($property_storage->type === null
             || $property_storage->inherited_type
+            || ($guide_class_storage->is_interface && !$property_storage->has_docblock_type)
             || !$guide_class_storage->user_defined
         ) {
             return;
