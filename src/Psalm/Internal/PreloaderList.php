@@ -638,6 +638,7 @@ final class PreloaderList {
         \Psalm\Internal\Analyzer\ClassLikeAnalyzer::class,
         \Psalm\Internal\Analyzer\ClassLikeNameOptions::class,
         \Psalm\Internal\Analyzer\ClosureAnalyzer::class,
+        \Psalm\Internal\Analyzer\ClosureVariableCalls::class,
         \Psalm\Internal\Analyzer\CommentAnalyzer::class,
         \Psalm\Internal\Analyzer\ConditionIssueFactory::class,
         \Psalm\Internal\Analyzer\ConstructorExits::class,
