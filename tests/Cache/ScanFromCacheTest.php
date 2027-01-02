@@ -632,6 +632,33 @@ final class ScanFromCacheTest extends TestCase
         self::assertSame(['B.php:DuplicateClass'], $this->analyze($config, $providers));
     }
 
+    public function testConstantOfTheNamespaceDeclaredSinceAClassConstantReadingItWasCached(): void
+    {
+        [$config, $file_provider, $providers] = $this->createProviders();
+
+        $file_provider->registerFile(
+            $this->srcPath('C.php'),
+            '<?php
+            namespace Foo;
+
+            final class C {
+                public const X = PHP_INT_SIZE;
+            }
+
+            /** @return 1 */
+            function size(): int {
+                return C::X;
+            }',
+        );
+        self::assertSame(
+            ['C.php:InvalidReturnStatement', 'C.php:InvalidReturnType'],
+            $this->analyze($config, $providers),
+        );
+
+        $file_provider->registerFile($this->srcPath('A.php'), '<?php namespace Foo; const PHP_INT_SIZE = 1;');
+        self::assertSame([], $this->analyze($config, $providers));
+    }
+
     public function testGuardedClassWhoseOtherDeclarationIsGoneSinceTheGuardWasScanned(): void
     {
         [$config, $file_provider, $providers] = $this->createProviders();

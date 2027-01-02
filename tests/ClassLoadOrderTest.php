@@ -117,6 +117,40 @@ final class ClassLoadOrderTest extends TestCase
         $this->analyzeFile('main.php', new Context());
     }
 
+    public function testClassConstantReadsTheConstantOfItsNamespaceThatAFileScannedLaterDeclares(): void
+    {
+        $this->project_analyzer->getCodebase()->all_constants_global = true;
+
+        $this->addFile(
+            'global.php',
+            '<?php
+                const VALUE = "global";',
+        );
+        $this->addFile(
+            'main.php',
+            '<?php
+                namespace Foo;
+
+                final class C {
+                    public const X = VALUE;
+                }
+
+                /** @return 1 */
+                function value(): int {
+                    return C::X;
+                }',
+        );
+        $this->addFile(
+            'value.php',
+            '<?php
+                namespace Foo;
+
+                const VALUE = 1;',
+        );
+
+        $this->analyzeFile('main.php', new Context());
+    }
+
     public function testClassConstantNeedingAnAliasedConstantDeclaredFurtherDown(): void
     {
         $this->addFile(

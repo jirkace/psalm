@@ -2177,6 +2177,62 @@ final class ConstantTest extends TestCase
                     '$a===' => '7',
                 ],
             ],
+            'constantOfTheNamespaceDeclaredFurtherDownOrWrittenInAnotherCaseShadowsAPhpConstantInAClassConstant' => [
+                'code' => '<?php
+                    namespace Foo {
+                        const PHP_INT_SIZE = "foo";
+                    }
+
+                    namespace foo {
+                        final class C {
+                            public const X = PHP_INT_SIZE;
+                        }
+                    }
+
+                    namespace Bar {
+                        final class C {
+                            public const X = PHP_INT_SIZE;
+                        }
+
+                        const PHP_INT_SIZE = "bar";
+                    }
+
+                    namespace Baz {
+                        final class C {
+                            public const X = PHP_INT_SIZE;
+                        }
+                    }
+
+                    namespace {
+                        $foo = \\foo\\C::X;
+                        $bar = \\Bar\\C::X;
+                        $baz = \\Baz\\C::X;
+                    }',
+                'assertions' => [
+                    '$foo===' => "'foo'",
+                    '$bar===' => "'bar'",
+                    '$baz===' => '4|8',
+                ],
+            ],
+            'constantOfTheNamespaceDeclaredFurtherDownShadowsAPhpConstantInAnEnumCase' => [
+                'code' => '<?php
+                    namespace Bar {
+                        enum S: string {
+                            case A = PHP_EOL;
+                        }
+
+                        const PHP_EOL = "bar";
+                    }
+
+                    namespace {
+                        $value = \\Bar\\S::A->value;
+                    }',
+                'assertions' => [
+                    '$value===' => "'bar'",
+                ],
+                'ignored_issues' => [],
+                'php_version' => '8.1',
+            ],
             'constantsOfAClassConstantResolveInTheNamespaceDeclaringIt' => [
                 'code' => '<?php
                     namespace Vendor\Pkg {

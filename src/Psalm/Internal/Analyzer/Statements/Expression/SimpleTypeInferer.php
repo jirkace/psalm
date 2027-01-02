@@ -15,6 +15,7 @@ use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\BinaryOp\ArithmeticOpAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\Fetch\ConstFetchAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\Internal\Codebase\CodeUseGraph;
 use Psalm\Internal\Provider\FileStorageProvider;
 use Psalm\Internal\Provider\NodeDataProvider;
 use Psalm\StatementsSource;
@@ -377,13 +378,18 @@ final class SimpleTypeInferer
 
             // in a namespace, `SOME` is the constant of the namespace where there is one, as PHP resolves it, and only
             // otherwise the global one: it is resolved once every file is scanned, see ConstantTypeResolver
-            if ($stmt->name->isUnqualified()
-                && ($aliases->namespace ?? '') !== ''
-                && self::isNamespaceConstantDeclared($aliases->namespace . '\\' . $name)
-            ) {
-                $codebase->scanner->addConstantRead($aliases->namespace . '\\' . $name, null);
+            if ($stmt->name->isUnqualified() && ($aliases->namespace ?? '') !== '') {
+                // the value of a class constant is resolved when it is fetched: the namespace may declare the constant
+                // further down the file or in a file that is scanned later
+                if ($fq_classlike_name !== null) {
+                    return null;
+                }
 
-                return null;
+                if (self::isNamespaceConstantDeclared($aliases->namespace . '\\' . $name)) {
+                    $codebase->scanner->addConstantRead($aliases->namespace . '\\' . $name, null);
+
+                    return null;
+                }
             }
 
             // a constant depending on classes, e.g. an enum case, is known once they are, see ReflectorVisitor
@@ -699,11 +705,14 @@ final class SimpleTypeInferer
      */
     private static function isNamespaceConstantDeclared(string $fq_const_name): bool
     {
+        // PHP ignores the case of the namespace
+        $const_id = CodeUseGraph::constantMemberId($fq_const_name);
+
         foreach (FileStorageProvider::getAll() as $file_storage) {
-            if (isset($file_storage->constants[$fq_const_name])
-                || isset($file_storage->unresolved_constants[$fq_const_name])
-            ) {
-                return true;
+            foreach ([...$file_storage->constants, ...$file_storage->unresolved_constants] as $const_name => $_) {
+                if (CodeUseGraph::constantMemberId($const_name) === $const_id) {
+                    return true;
+                }
             }
         }
 
