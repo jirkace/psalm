@@ -5020,6 +5020,70 @@ final class ClassTemplateExtendsTest extends TestCase
                 'ignored_issues' => [],
                 'php_version' => '8.0',
             ],
+            'inheritedPropertyComparedOnAChildKeepsTheTypeTheChildBinds' => [
+                'code' => '<?php
+                    /** @template T of object */
+                    class Box {
+                        /** @var T|null */
+                        public $cache = null;
+                    }
+
+                    /**
+                     * @template U of object
+                     * @extends Box<U>
+                     */
+                    class Middle extends Box {}
+
+                    /** @extends Middle<DateTime> */
+                    final class DateTimeBox extends Middle {}
+
+                    function read(DateTimeBox $b): DateTime {
+                        if ($b->cache === null) {
+                            return new DateTime();
+                        }
+
+                        return $b->cache;
+                    }
+
+                    /** @param Box<DateTime> $b */
+                    function readGeneric(Box $b): DateTime {
+                        if ($b->cache === null) {
+                            return new DateTime();
+                        }
+
+                        return $b->cache;
+                    }
+
+                    /** @param Middle<DateTime> $b */
+                    function readThroughTheClassInBetween(Middle $b): DateTime {
+                        if ($b->cache === null) {
+                            return new DateTime();
+                        }
+
+                        return $b->cache;
+                    }
+
+                    function readNoCompare(DateTimeBox $b): ?DateTime {
+                        return $b->cache;
+                    }',
+            ],
+            'inheritedPropertyOfTypeStaticComparedOnAChildIsOfTheChild' => [
+                'code' => '<?php
+                    class Node {
+                        /** @var static|null */
+                        public $next = null;
+                    }
+
+                    final class Leaf extends Node {}
+
+                    function nextLeaf(Leaf $l): ?Leaf {
+                        if ($l->next === null) {
+                            return null;
+                        }
+
+                        return $l->next;
+                    }',
+            ],
             'composedParentArgumentBindsInheritedMembersThroughTwoExtends' => [
                 'code' => '<?php
                     /** @template T */
@@ -10607,6 +10671,26 @@ final class ClassTemplateExtendsTest extends TestCase
                         public function f(Graph $graph): void {}
                     }',
                 'error_message' => 'InvalidTemplateParam',
+            ],
+            'inheritedPropertyComparedOnAChildIsCheckedWithTheTypeTheChildBinds' => [
+                'code' => '<?php
+                    /** @template T of object */
+                    class Box {
+                        /** @var T|null */
+                        public $cache = null;
+                    }
+
+                    /** @extends Box<DateTime> */
+                    final class DateTimeBox extends Box {}
+
+                    function read(DateTimeBox $b): string {
+                        if ($b->cache === null) {
+                            return "";
+                        }
+
+                        return $b->cache;
+                    }',
+                'error_message' => 'InvalidReturnStatement - src' . DIRECTORY_SEPARATOR . 'somefile.php:16:32 - The inferred type \'DateTime\' does not match',
             ],
             'propertyOfAParentWrittenOnAChildWithoutTypeArgumentsIsCheckedAgainstTheBound' => [
                 'code' => '<?php

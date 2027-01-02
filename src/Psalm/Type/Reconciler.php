@@ -3311,6 +3311,7 @@ class Reconciler
                                             $name,
                                             $statements_analyzer,
                                             $code_location,
+                                            $existing_key_type_part,
                                         );
 
                                         if ($name_type === null) {
@@ -3781,12 +3782,17 @@ class Reconciler
         ) !== true;
     }
 
+    /**
+     * @param ?TNamedObject $object_type the type of the object, whose type arguments and whose class's bindings of the
+     *                                   templates of the declaring class the type gets
+     */
     private static function getPropertyType(
         Codebase $codebase,
         string $fq_class_name,
         string $property_name,
         ?StatementsAnalyzer $statements_analyzer = null,
         ?CodeLocation $code_location = null,
+        ?TNamedObject $object_type = null,
     ): ?Union {
         $property_id = $fq_class_name . '::$' . $property_name;
 
@@ -3844,6 +3850,17 @@ class Reconciler
             $declaring_class_storage = $codebase->classlike_storage_provider->get(
                 $declaring_property_class,
             );
+
+            if ($object_type !== null) {
+                return AtomicPropertyFetchAnalyzer::localizeReadType(
+                    $codebase,
+                    $class_property_type,
+                    $object_type,
+                    $codebase->classlike_storage_provider->get($fq_class_name),
+                    $declaring_class_storage,
+                    $property_id,
+                );
+            }
 
             return TypeExpander::expandUnion(
                 $codebase,
